@@ -6,47 +6,37 @@
                 type="text" 
                 placeholder="search table..."
                 size="small"
-                v-model="keyword"
-                @input="searchDb" />
+                v-model="explorerStore.databaseKeyword" />
         </div>
-        <DSidbarItems />
+        <DSidebarItems />
     </div>
 </template>
 
 <script>
-import DSidbarItems from './DSidebarItems.vue';
-import debounce from 'lodash/debounce';
+import DSidebarItems from './DSidebarItems.vue';
+import { mapStores } from 'pinia';
+import { useExplorerStore } from '../store';
 
 export default {
     components: {
-        DSidbarItems,
+        DSidebarItems,
     },
 
-    data() {
-        return {
-            app: 'database',
-            keyword: '',
-        };
+    computed: {
+        ...mapStores(useExplorerStore),
     },
-
-    methods: {
-        changeApp() {
-            this.$store.dispatch('setApp', this.app);
-        },
-
-        searchDb: debounce(function() {
-            this.$store.commit('searchDb', this.keyword);
-        }),
-    }
 }
 </script>
 
 <style lang="scss">
 .d-sidebar {
+    display: flex;
+    flex-direction: column;
     width: 300px;
 
     .d-sidebar-header {
         display: flex;
+        flex: none;
         min-height: 40px;
         font-size: 14px;
         line-height: 40px;

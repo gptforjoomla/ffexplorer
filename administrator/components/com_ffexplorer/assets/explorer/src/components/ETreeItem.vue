@@ -3,8 +3,12 @@
         <div
             class="e-tree-item-title"
             :class="{selected: isSelected}"
+            tabindex="0"
             @click="onClick"
             @dblclick="onDblclick"
+            @keydown.enter.prevent.stop="activate"
+            @keydown.shift.f10.prevent.stop="openContextMenu"
+            @keydown.context-menu.prevent.stop="openContextMenu"
             @contextmenu.stop.prevent="openContextMenu"
         >
             <span v-if="isFolder">[{{ isOpen ? '-' : '+' }}]</span> {{ item.name }}
@@ -21,8 +25,9 @@
 </template>
 
 <script>
-import Vue from 'vue';
-import { EventBus } from '../event-bus.js';
+import { mapStores } from 'pinia';
+import { EventBus } from '../event-bus';
+import { useExplorerStore } from '../store';
 import { arrange } from '../utils';
 
 export default {
@@ -40,12 +45,13 @@ export default {
     },
 
     computed: {
+        ...mapStores(useExplorerStore),
         isFolder() {
             return this.item.type === 'folder';
         },
 
         isSelected() {
-            return this.item.path === this.$store.state.selectedPath;
+            return this.item.path === this.explorerStore.selectedPath;
         },
 
         isRoot() {
@@ -75,9 +81,17 @@ export default {
 
     methods: {
         openContextMenu(event) {
-            this.$store.commit('selectPath', this.item.path);
+            this.explorerStore.selectedPath = this.item.path;
 
-            EventBus.$emit('openContextMenu', {event, item: this.item});
+            EventBus.emit('openContextMenu', {event, item: this.item});
+        },
+
+        activate() {
+            if (this.isFolder) {
+                this.onClick();
+            } else {
+                this.onDblclick();
+            }
         },
 
         onDblclick() {
@@ -86,10 +100,10 @@ export default {
             }
 
             if (this.isImage) {
-                return EventBus.$emit('openImage', this.item);
+                return EventBus.emit('openImage', this.item);
             }
 
-            const {lockedFiles} = this.$store.state;
+            const {lockedFiles} = this.explorerStore;
             const isLocked = lockedFiles.indexOf(this.item.path) > -1;
 
             if (isLocked) {
@@ -97,7 +111,7 @@ export default {
                 return;
             }
 
-            EventBus.$emit('openFileEditor', {
+            EventBus.emit('openFileEditor', {
                 item: this.item,
                 force: true
             });
@@ -106,7 +120,7 @@ export default {
         onClick() {
             const path = this.isFolder ? '' : this.item.path;
 
-            this.$store.commit('selectPath', path);
+            this.explorerStore.selectedPath = path;
 
             if (this.fetching || !this.isFolder || this.isRoot) {
                 return;
@@ -128,7 +142,7 @@ export default {
                         return;
                     }
 
-                    Vue.set(this.item, 'children', arrange(res));
+                    this.item.children = arrange(res);
                 })
                 .catch(error => {
                     this.isOpen = false;

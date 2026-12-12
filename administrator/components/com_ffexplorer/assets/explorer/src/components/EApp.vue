@@ -20,5 +20,7 @@ export default {
 <style>
 .e-app {
     display: flex;
+    flex: 1;
+    min-height: 0;
 }
 </style>

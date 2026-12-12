@@ -1,15 +1,17 @@
 <template>
-    <div class="e-content-editor" :style="{height: editorHeight}"></div>
+    <div class="e-content-editor"></div>
 </template>
 
 <script>
 import {EventBus} from '../event-bus';
-import debounce from 'lodash/debounce';
+import { mapStores } from 'pinia';
+import { useExplorerStore } from '../store';
 
 let editor = null;
 let editorModule;
-let eData = {};
+let eData = Object.create(null);
 let modelNumber = 0;
+let snippetsRegistered = false;
 
 const languages = {
     css: 'css',
@@ -29,94 +31,83 @@ const languages = {
 };
 
 export default {
+    emits: ['remove-file', 'status-change'],
+
     data() {
         return {
-            editorHeight: '0px',
             current: '',
-            initedSnippet: false,
+            stopListening: [],
+            isUnmounted: false,
         }
     },
 
     mounted() {
-        eData = {};
-        editor = null;
+        this.stopListening = [
+            EventBus.on('fileNameChanged', this.onFileNameChanged),
+            EventBus.on('fileDeleted', this.onFileDeleted),
+            EventBus.on('folderNameChanged', this.onFolderNameChanged),
+            EventBus.on('folderDeleted', this.onFolderDeleted),
+        ];
+    },
 
-        EventBus.$on('fileNameChanged', (newFile, oldFile) => {
-            if (eData[oldFile.path]) {
-                const data = eData[oldFile.path];
+    beforeUnmount() {
+        this.isUnmounted = true;
+        this.stopListening.forEach(stop => stop());
+        this.resetEditor();
+        Object.values(eData).forEach(data => data.model.dispose());
+        eData = Object.create(null);
+    },
 
-                data.path = newFile.path;
-                eData[newFile.path] = data;
+    computed: {
+        ...mapStores(useExplorerStore),
+    },
 
-                delete eData[oldFile.path];
-
-                if (this.current === oldFile.path) {
-                    this.current = newFile.path;
-                }
-            }
-        });
-
-        EventBus.$on('fileDeleted', deletedFile => {
-            const data = eData[deletedFile.path];
+    methods: {
+        renameModel(oldPath, newPath) {
+            const data = eData[oldPath];
 
             if (!data) {
                 return;
             }
 
-            data.readOnly = true;
-
-            if (this.current === deletedFile.path) {
-                editor.updateOptions({readOnly: true});
+            data.path = newPath;
+            eData[newPath] = data;
+            delete eData[oldPath];
+            if (this.current === oldPath) {
+                this.current = newPath;
             }
-        });
+        },
 
-        EventBus.$on('folderNameChanged', (newFolder, oldFolder) => {
-            for (const key in eData) {
-                const idx = key.indexOf(oldFolder.path);
+        onFileNameChanged(newFile, oldFile) {
+            this.renameModel(oldFile.path, newFile.path);
+        },
 
-                if (idx !== 0) {
-                    return;
-                }
-
-                const tail = key.slice(oldFolder.path.length - key.length);
-                const newKey = newFolder.path + tail;
-
-                eData[newKey] = eData[key];
-                delete eData[key];
-
-                if (this.current === key) {
-                    this.current = newKey;
+        onFolderNameChanged(newFolder, oldFolder) {
+            for (const path of Object.keys(eData)) {
+                if (path.startsWith(oldFolder.path + '\\')) {
+                    this.renameModel(path, newFolder.path + path.slice(oldFolder.path.length));
                 }
             }
-        });
+        },
 
-        EventBus.$on('folderDeleted', deletedFolder => {
-            for (const key in eData) {
-                const idx = key.indexOf(deletedFolder.path);
-
-                if (idx !== 0) {
-                    return;
-                }
-
-                eData[key].readOnly = true;
-
-                if (this.current === key) {
-                    editor.updateOptions({readOnly: true});
+        onFileDeleted({ path }) {
+            const data = eData[path];
+            if (data) {
+                data.readOnly = true;
+                if (this.current === path) {
+                    editor?.updateOptions({readOnly: true});
                 }
             }
-        });
+        },
 
-        jQuery(window).on('resize.ffexplorer', () => {
-            this.computeEditorHeight();
-            this.resizeEditorLayout();
-        });
+        onFolderDeleted({ path: folder }) {
+            for (const path of Object.keys(eData)) {
+                if (path.startsWith(folder + '\\')) {
+                    this.onFileDeleted({ path });
+                }
+            }
+        },
 
-        setTimeout(() => {
-            this.computeEditorHeight();
-        });
-    },
-
-    methods: {
         async initEditor(file, force) {
             const path = file.path;
             let monaco;
@@ -124,14 +115,17 @@ export default {
             try {
                 monaco = await this.createEditor();
             } catch (error) {
+                if (this.isUnmounted) {
+                    return;
+                }
                 console.error('Could not load the code editor.', error);
                 alert('Could not load the code editor.');
                 this.emitEditorStatus({status: 'normal', path});
-                this.$emit('removeFile', path);
+                this.$emit('remove-file', path);
                 return;
             }
 
-            if (this.current === path && !force) {
+            if (this.isUnmounted || (this.current === path && !force)) {
                 return;
             }
 
@@ -180,11 +174,15 @@ export default {
             data.status = 'opening';
             data.readOnly = true;
             this.emitEditorStatus(data);
-            this.$store.commit('lock', path);
+            const store = this.explorerStore;
+            store.lock(path);
             this.updateEditor(data);
 
             try {
                 const {content} = await this.getFileContent(path);
+                if (this.isUnmounted) {
+                    return;
+                }
                 data.model.setValue(content);
                 data.lastSaved = data.model.getAlternativeVersionId();
                 data.status = 'normal';
@@ -195,18 +193,21 @@ export default {
                     editor.updateOptions({readOnly: data.readOnly});
                 }
             } catch {
+                if (this.isUnmounted) {
+                    return;
+                }
                 alert('Could not open this file.');
                 data.readOnly = wasReadOnly;
                 this.checkDirty(data);
                 this.emitEditorStatus(data);
 
                 if (!existing) {
-                    this.$emit('removeFile', data.path);
+                    this.$emit('remove-file', data.path);
                 } else if (this.current === data.path) {
                     editor.updateOptions({readOnly: data.readOnly});
                 }
             } finally {
-                this.$store.commit('unlock', path);
+                store.unlock(path);
             }
         },
 
@@ -251,7 +252,7 @@ export default {
         },
 
         emitEditorStatus({status, path}) {
-            this.$emit('statusChange', {
+            this.$emit('status-change', {
                 status,
                 path,
             });
@@ -352,16 +353,16 @@ export default {
             }
 
             const {default: monaco} = await editorModule;
-            if (editor) {
+            if (this.isUnmounted || editor) {
                 return monaco;
             }
 
-            if (!this.initedSnippet) {
+            if (!snippetsRegistered) {
                 this.addSnippet(monaco);
-                this.initedSnippet = true;
+                snippetsRegistered = true;
             }
 
-            editor = monaco.editor.create(this.$el, {model: null});
+            editor = monaco.editor.create(this.$el, {model: null, automaticLayout: true});
             editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, async () => {
                 const path = this.current;
                 const data = eData[path];
@@ -372,25 +373,33 @@ export default {
 
                 data.status = 'saving';
                 this.emitEditorStatus(data);
-                this.$store.commit('lock', path);
+                const store = this.explorerStore;
+                store.lock(path);
 
                 const content = data.model.getValue();
                 const savedVersion = data.model.getAlternativeVersionId();
 
                 try {
                     const response = await this.saveContent(path, content);
+                    if (this.isUnmounted) {
+                        return;
+                    }
                     if (response.error) {
                         alert(response.error);
                     } else {
                         data.lastSaved = savedVersion;
                     }
                 } catch (error) {
-                    alert('Could not save this file.');
-                    console.error(error);
+                    if (!this.isUnmounted) {
+                        alert('Could not save this file.');
+                        console.error(error);
+                    }
                 } finally {
-                    this.$store.commit('unlock', path);
-                    this.checkDirty(data);
-                    this.emitEditorStatus(data);
+                    store.unlock(path);
+                    if (!this.isUnmounted) {
+                        this.checkDirty(data);
+                        this.emitEditorStatus(data);
+                    }
                 }
             });
 
@@ -419,25 +428,14 @@ export default {
             editor = null;
             this.current = '';
         },
-
-        resizeEditorLayout: debounce(function() {
-            editor && editor.layout();
-        }, 100),
-
-        computeEditorHeight: debounce(function() {
-            const $ = jQuery;
-            const wHeight = $(window).height();
-
-            if ($('.e-folders').length) {
-                this.editorHeight = (wHeight - $('.e-folders').offset().top - 35) + 'px';
-            }
-        }, 100),
     }
 }
 </script>
 
 <style lang="scss">
 .e-content-editor {
+    flex: 1;
+    min-height: 0;
     border: solid 1px #ddd;
 }
 </style>

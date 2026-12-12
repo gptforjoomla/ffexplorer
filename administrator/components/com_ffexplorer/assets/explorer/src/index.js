@@ -1,62 +1,51 @@
-import Vue from 'vue';
+import { createApp } from 'vue';
+import { createPinia } from 'pinia';
+import {
+    ElButton,
+    ElDialog,
+    ElInput,
+    ElLoading,
+    ElMessage,
+    ElMessageBox,
+    ElPagination,
+    ElSelect,
+    ElUpload,
+} from 'element-plus';
+import 'element-plus/es/components/button/style/css';
+import 'element-plus/es/components/dialog/style/css';
+import 'element-plus/es/components/input/style/css';
+import 'element-plus/es/components/loading/style/css';
+import 'element-plus/es/components/message/style/css';
+import 'element-plus/es/components/message-box/style/css';
+import 'element-plus/es/components/pagination/style/css';
+import 'element-plus/es/components/select/style/css';
+import 'element-plus/es/components/upload/style/css';
 import App from './App.vue';
-import store from './store';
-import { 
-    Select,
-    Option,
-    Input,
-    Button,
-    Message, 
-    MessageBox,
-    Loading,
-    Dialog,
-    Upload,
-    Pagination,
-} from "element-ui";
-import lang from 'element-ui/lib/locale/lang/en';
-import locale from 'element-ui/lib/locale';
-import {translate} from './utils';
 
 document.addEventListener('DOMContentLoaded', () => {
     __webpack_public_path__ = FF_EXPLORER_DATA.path.root + 'administrator/components/com_ffexplorer/assets/explorer/dist/';
 
-    locale.use(lang)
+    const app = createApp(App);
+    app.use(createPinia());
 
-    Vue.use(Select);
-    Vue.use(Option);
-    Vue.use(Input);
-    Vue.use(Button);
-    Vue.use(Dialog);
-    Vue.use(Upload);
-    Vue.use(Pagination);
-    Vue.use(Loading.directive);
-
-    Vue.prototype.$loading = Loading.service;
-    Vue.prototype.$msgbox = MessageBox;
-    Vue.prototype.$alert = MessageBox.alert;
-    Vue.prototype.$confirm = MessageBox.confirm;
-    Vue.prototype.$prompt = MessageBox.prompt;
-    Vue.prototype.$message = Message;
-
-    Vue.prototype.$t = function(text) {
-        return translate(text);
+    for (const plugin of [
+        ElButton, ElDialog, ElInput, ElLoading, ElMessage, ElMessageBox,
+        ElPagination, ElSelect, ElUpload,
+    ]) {
+        app.use(plugin);
     }
 
-    Vue.prototype.$ajax = function(options, method) {
-        const $ = jQuery;
-        const {path, params} = FF_EXPLORER_DATA;
-        const url = path.ajax;
-    
+    app.config.globalProperties.$ajax = (options, method = 'post') => {
+        const { path, params } = FF_EXPLORER_DATA;
+
         return new Promise((resolve, reject) => {
-            $.ajax({
-                method: method ? method : 'post',
-                url: url,
+            jQuery.ajax({
+                method,
+                url: path.ajax,
                 dataType: 'json',
-                data: $.extend({}, params, options),
+                data: { ...params, ...options },
             })
-            .done(response => {
-                resolve(response);
-            })
+            .done(resolve)
             .fail(error => {
                 if (error.responseJSON && error.responseJSON.error) {
                     resolve(error.responseJSON);
@@ -65,10 +54,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             });
         });
-    }
+    };
 
-    new Vue({
-        store,
-        render: h => h(App)
-    }).$mount('#explorer-app');
+    app.mount('#explorer-app');
 });

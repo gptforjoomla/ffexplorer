@@ -1,14 +1,16 @@
 <template>
     <div class="e-content">
-        <draggable 
+        <draggable
+            ref="tabs"
             class="e-content-tabs"
-            v-model="files" 
-            v-bind="dragOptions"
+            v-model="files"
+            item-key="path"
+            ghost-class="ghost"
+            @wheel.prevent="scrollTabs"
         >
-            <div 
+            <template #item="{ element: file }">
+              <div
                 class="e-content-tab-item"
-                v-for="file in files"
-                :key="file.path"
                 :class="{active: file.path === current, deleted: file.status === 'deleted'}"
                 :title="file.path"
                 @click="open(file)"
@@ -31,19 +33,21 @@
                 >
                     <path fill="currentColor" d="M242.72 256l100.07-100.07c12.28-12.28 12.28-32.19 0-44.48l-22.24-22.24c-12.28-12.28-32.19-12.28-44.48 0L176 189.28 75.93 89.21c-12.28-12.28-32.19-12.28-44.48 0L9.21 111.45c-12.28 12.28-12.28 32.19 0 44.48L109.28 256 9.21 356.07c-12.28 12.28-12.28 32.19 0 44.48l22.24 22.24c12.28 12.28 32.2 12.28 44.48 0L176 322.72l100.07 100.07c12.28 12.28 32.2 12.28 44.48 0l22.24-22.24c12.28-12.28 12.28-32.19 0-44.48L242.72 256z"></path>
                 </svg>
-            </div>
+              </div>
+            </template>
         </draggable>
         <EContentEditor 
             ref="editor"
-            @removeFile="close"
-            @statusChange="onStatusChange" />
+            @remove-file="close"
+            @status-change="onStatusChange" />
     </div>
 </template>
 
 <script>
 import draggable from "vuedraggable";
-
+import { mapStores } from 'pinia';
 import {EventBus} from '../event-bus';
+import { useExplorerStore } from '../store';
 import EContentEditor from "./EContentEditor.vue";
 
 export default {
@@ -55,25 +59,35 @@ export default {
     data() {
         return {
             files: [],
-            dragOptions: {
-                ghostClass: "ghost",
-            },
+            stopListening: [],
             current: '',
         };
     },
 
     mounted() {
-        const $tabs = this.$el.querySelector('.e-content-tabs');
+        this.stopListening = [
+            EventBus.on('openFileEditor', this.openFileEditor),
+            EventBus.on('fileNameChanged', this.onFileNameChanged),
+            EventBus.on('fileDeleted', this.onFileDeleted),
+            EventBus.on('folderNameChanged', this.onFolderNameChanged),
+            EventBus.on('folderDeleted', this.onFolderDeleted),
+        ];
+    },
 
-        $tabs.addEventListener('wheel', e => {
-            if (e.deltaY > 0) {
-                $tabs.scrollLeft += 20;
-            } else {
-                $tabs.scrollLeft -= 20;
-            }
-        });
+    beforeUnmount() {
+        this.stopListening.forEach(stop => stop());
+    },
 
-        EventBus.$on("openFileEditor", ({item, force}) => {
+    computed: {
+        ...mapStores(useExplorerStore),
+    },
+
+    methods: {
+        scrollTabs(event) {
+            event.currentTarget.scrollLeft += event.deltaX || Math.sign(event.deltaY) * 20;
+        },
+
+        async openFileEditor({item, force}) {
             const inList = this.files.find(file => file.path === item.path);
             const currentIdx = this.files.findIndex(file => file.path === this.current);
 
@@ -87,89 +101,74 @@ export default {
                 });
             }
 
-            this.current = item.path;
             this.open(item, force);
 
             if (force) {
-                setTimeout(() => {
-                    const $active = $tabs.querySelector('.active');
-                    if (!$active) {
-                        return;
-                    }
-
-                    if ($tabs.scrollLeft + $tabs.offsetWidth < $active.offsetLeft + $active.offsetWidth) {
-                        $tabs.scrollLeft = $active.offsetLeft + $active.offsetWidth - $tabs.offsetWidth;
-                    }
-
-                    if ($tabs.scrollLeft > $active.offsetLeft + $active.offsetWidth) {
-                        $tabs.scrollLeft = $active.offsetLeft;
-                    }
-                }, 100);
+                await this.$nextTick();
+                const tabs = this.$refs.tabs?.$el;
+                const active = tabs?.querySelector('.active');
+                if (active && active.offsetLeft < tabs.scrollLeft) {
+                    tabs.scrollLeft = active.offsetLeft;
+                } else if (active && active.offsetLeft + active.offsetWidth > tabs.scrollLeft + tabs.clientWidth) {
+                    tabs.scrollLeft = active.offsetLeft + active.offsetWidth - tabs.clientWidth;
+                }
             }
-        });
+        },
 
-        EventBus.$on('fileNameChanged', (newFile, oldFile) => {
+        onFileNameChanged(newFile, oldFile) {
             const item = this.files.find(file => file.path === oldFile.path);
 
             if (item) {
-                item.path = newFile.path;
+                this.updateTabPath(item, newFile.path);
                 item.name = newFile.name;
-
-                if (this.current === oldFile.path) {
-                    this.current = newFile.path;
-                }
             }
-        });
+        },
 
-        EventBus.$on('fileDeleted', deletedFile => {
-            const item =  this.files.find(file => file.path === deletedFile.path);
+        onFileDeleted(deletedFile) {
+            const item = this.files.find(file => file.path === deletedFile.path);
 
             if (item) {
                 item.status = 'deleted';
             }
-        });
+        },
 
-        EventBus.$on('folderNameChanged', (newFolder, oldFolder) => {
+        onFolderNameChanged(newFolder, oldFolder) {
             this.files.forEach(file => {
-                const idx = file.path.indexOf(oldFolder.path);
-
-                if (idx !== 0) {
-                    return;
+                if (file.path.startsWith(oldFolder.path + '\\')) {
+                    this.updateTabPath(file, newFolder.path + file.path.slice(oldFolder.path.length));
                 }
-
-                const tail = file.path.slice(oldFolder.path.length - file.path.length);
-
-                if (this.current === file.path) {
-                    this.current = newFolder.path + tail;
-                }
-
-                file.path = newFolder.path + tail;
             });
-        });
+        },
 
-        EventBus.$on('folderDeleted', deletedFolder => {
+        onFolderDeleted(deletedFolder) {
             this.files.forEach(file => {
-                const idx = file.path.indexOf(deletedFolder.path);
-
-                if (idx !== 0) {
-                    return;
+                if (file.path.startsWith(deletedFolder.path + '\\')) {
+                    file.status = 'deleted';
                 }
-
-                file.status = 'deleted';
             });
-        });
-    },
+        },
 
-    methods: {
+        updateTabPath(file, newPath) {
+            const oldPath = file.path;
+            file.path = newPath;
+            this.explorerStore.history = this.explorerStore.history.map(path => path === oldPath ? newPath : path);
+            if (this.current === oldPath) {
+                this.current = newPath;
+            }
+        },
+
         open(file, force) {
             this.current = file.path;
             this.$refs.editor.initEditor(file, force);
 
-            this.$store.commit('setHistory', file.path);
+            this.explorerStore.setHistory(file.path);
         },
 
         close(path) {
             const current = this.files.find(file => file.path === path);
+            if (!current) {
+                return;
+            }
             if (current.status === 'saving') {
                 alert('Saving. Can not close for now.')
                 return;
@@ -192,9 +191,9 @@ export default {
             if (idx !== -1) {
                 this.files.splice(idx, 1);
                 this.$refs.editor.removeFile(path);
-                this.$store.commit('deleteHistory', path);
+                this.explorerStore.deleteHistory(path);
 
-                const {history} = this.$store.state;
+                const {history} = this.explorerStore;
                 if (this.current === path && history.length) {
                     const prevFile = this.files.find(file => file.path === history[history.length - 1]);
 
@@ -225,11 +224,14 @@ export default {
 
 <style lang="scss">
 .e-content {
+    display: flex;
     flex: 1;
+    flex-direction: column;
     margin-left: 10px;
     overflow: hidden;
 
     .e-content-tabs {
+        flex: none;
         position: relative;
         min-height: 43px;
         line-height: 15px;

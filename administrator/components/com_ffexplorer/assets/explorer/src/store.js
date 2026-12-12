@@ -1,73 +1,32 @@
-import Vue from 'vue';
-import Vuex from 'vuex';
+import { defineStore } from 'pinia';
 
-Vue.use(Vuex);
-
-export default new Vuex.Store({
-    strict: true,
-
-    state: {
-        app: '',
+export const useExplorerStore = defineStore('explorer', {
+    state: () => ({
         selectedPath: '',
         lockedFiles: [],
         history: [],
-        db_keyword: '',
+        databaseKeyword: '',
         activeTable: '',
-    },
+    }),
 
     actions: {
-        setApp({state, commit}, payload) {
-            commit('setApp', payload);
-        }
-    },
-
-    mutations: {
-        setActiveTable(state, value) {
-            state.activeTable = value;
-        },
-
-        searchDb(state, keyword) {
-            state.db_keyword = keyword;
-        },
-
-        setApp(state, app) {
-            state.app = app;
-        },
-
-        selectPath(state, path) {
-            state.selectedPath = path;
-        },
-
-        lock({lockedFiles}, path) {
-            if (lockedFiles.indexOf(path) < 0) {
-                lockedFiles.push(path);
+        lock(path) {
+            if (!this.lockedFiles.includes(path)) {
+                this.lockedFiles.push(path);
             }
         },
 
-        unlock({lockedFiles}, path) {
-            const idx = lockedFiles.findIndex(item => item === path);
-
-            if (idx !== -1) {
-                lockedFiles.splice(idx, 1);
-            }
+        unlock(path) {
+            this.lockedFiles = this.lockedFiles.filter(file => file !== path);
         },
 
-        setHistory({history}, path) {
-            const idx = history.findIndex(item => item === path);
-
-            if (idx !== -1) {
-                history.splice(idx, 1);
-            }
-
-            history.push(path);
+        setHistory(path) {
+            this.deleteHistory(path);
+            this.history.push(path);
         },
 
-        deleteHistory({history}, path) {
-            const idx = history.findIndex(item => item === path);
-
-            if (idx !== -1) {
-                history.splice(idx, 1);
-            }
-        }
+        deleteHistory(path) {
+            this.history = this.history.filter(file => file !== path);
+        },
     },
 });

@@ -1,56 +1,58 @@
 <template>
-    <div class="e-folders" :style="{ height: this.treeHeight }" @contextmenu.prevent>
-        <ul class="e-folders-list">
-            <ETreeItem
-                v-for="item in treeData"
-                :key="item.path"
-                :item="item"
-            />
-        </ul>
-        <vue-context ref="menu" :close-on-scroll="true">
-            <li style="border-bottom: dashed 1px #ddd;" v-if="canWrite && !isRoot" @click="compress">
-                <a>Compress to Zip</a>
+    <div class="e-tree">
+        <div class="e-folders" @contextmenu.prevent @scroll="$refs.menu.close()">
+            <ul class="e-folders-list">
+                <ETreeItem
+                    v-for="item in treeData"
+                    :key="item.path"
+                    :item="item"
+                />
+            </ul>
+        </div>
+        <EContextMenu ref="menu">
+            <li role="none" class="menu-divider" v-if="canWrite && !isRoot">
+                <button type="button" role="menuitem" @click="compress">Compress to Zip</button>
             </li>
-            <li style="border-bottom: dashed 1px #ddd;" v-if="canWrite && isArchive" @click="extract">
-                <a>Extract to ...</a>
+            <li role="none" class="menu-divider" v-if="canWrite && isArchive">
+                <button type="button" role="menuitem" @click="extract">Extract to ...</button>
             </li>
-            <li v-if="canWrite && contextItem.type === 'folder'" @click="newFile">
-                <a>New File</a>
+            <li role="none" v-if="canWrite && contextItem.type === 'folder'">
+                <button type="button" role="menuitem" @click="newFile">New File</button>
             </li>
-            <li style="border-bottom: dashed 1px #ddd;" v-if="canWrite && contextItem.type === 'folder'" @click="newFolder">
-                <a>New Folder</a>
+            <li role="none" class="menu-divider" v-if="canWrite && contextItem.type === 'folder'">
+                <button type="button" role="menuitem" @click="newFolder">New Folder</button>
             </li>
-            <li v-if="canWrite && contextItem.type === 'folder' && !isRoot" @click="delayCall('renameFolder')">
-                <a>Rename Folder</a>
+            <li role="none" v-if="canWrite && contextItem.type === 'folder' && !isRoot">
+                <button type="button" role="menuitem" @click="renameFolder">Rename Folder</button>
             </li>
-            <li style="border-bottom: dashed 1px #ddd;" v-if="canWrite && contextItem.type === 'folder' && !isRoot" @click="delayCall('deleteFolder')">
-                <a>Delete Folder</a>
+            <li role="none" class="menu-divider" v-if="canWrite && contextItem.type === 'folder' && !isRoot">
+                <button type="button" role="menuitem" @click="deleteFolder">Delete Folder</button>
             </li>
-            <li v-if="contextItem.type === 'file'" @click="delayCall('openFile')">
-                <a>Open</a>
+            <li role="none" v-if="contextItem.type === 'file'">
+                <button type="button" role="menuitem" @click="openFile">Open</button>
             </li>
-            <li style="border-bottom: dashed 1px #ddd;" v-if="contextItem.type === 'file'" @click="delayCall('download')">
-                <a>Download File</a>
+            <li role="none" class="menu-divider" v-if="contextItem.type === 'file'">
+                <button type="button" role="menuitem" @click="download">Download File</button>
             </li>
-            <li v-if="canWrite && contextItem.type === 'file'" @click="delayCall('renameFile')">
-                <a>Rename File</a>
+            <li role="none" v-if="canWrite && contextItem.type === 'file'">
+                <button type="button" role="menuitem" @click="renameFile">Rename File</button>
             </li>
-            <li style="border-bottom: dashed 1px #ddd;" v-if="canWrite && contextItem.type === 'file'" @click="delayCall('deleteFile')">
-                <a>Delete File</a>
+            <li role="none" class="menu-divider" v-if="canWrite && contextItem.type === 'file'">
+                <button type="button" role="menuitem" @click="deleteFile">Delete File</button>
             </li>
-            <li v-if="canWrite && contextItem.type === 'folder'" @click="uploadDialog = true">
-                <a>Upload Files</a>
+            <li role="none" v-if="canWrite && contextItem.type === 'folder'">
+                <button type="button" role="menuitem" @click="uploadDialog = true">Upload Files</button>
             </li>
-            <li style="border-bottom: dashed 1px #ddd;" v-if="contextItem.type === 'folder'" @click="refresh">
-                <a>Refresh</a>
+            <li role="none" class="menu-divider" v-if="contextItem.type === 'folder'">
+                <button type="button" role="menuitem" @click="refresh">Refresh</button>
             </li>
-            <li v-if="!isRoot" @click="openPermissionDialog">
-                <a>Permission</a>
+            <li role="none" v-if="!isRoot">
+                <button type="button" role="menuitem" @click="openPermissionDialog">Permission</button>
             </li>
-            <li v-if="!isRoot" @click="copyPathToClipboard">
-                <a>Copy Relative Path</a>
+            <li role="none" v-if="!isRoot">
+                <button type="button" role="menuitem" @click="copyPathToClipboard">Copy Relative Path</button>
             </li>
-        </vue-context>
+        </EContextMenu>
         <el-dialog 
             title="Upload Files" 
             :append-to-body="true"
@@ -58,7 +60,7 @@
             :show-close="false"
             :close-on-click-modal="false"
             :close-on-press-escape="false"
-            :visible.sync="uploadDialog">
+            v-model="uploadDialog">
             <el-upload
                 class="upload-file"
                 :action="uploadUrl"
@@ -67,14 +69,16 @@
                 :on-error="onUploadError"
                 :multiple="true">
                 <el-button size="small" type="primary">Click to upload</el-button>
-                <div slot="tip" class="el-upload__tip">Files with a size less than {{maxFileSizeUpload}}B</div>
+                <template #tip>
+                    <div class="el-upload__tip">Files with a size less than {{maxFileSizeUpload}}B</div>
+                </template>
             </el-upload>
-            <span slot="footer" class="dialog-footer">
+            <template #footer>
                 <el-button 
                     size="small"
                     :loading="uploadDialogBusy"
                     @click="onCloseUploadDialog">Close</el-button>
-            </span>
+            </template>
         </el-dialog>
         <el-dialog 
             class="permission-dialog"
@@ -85,9 +89,10 @@
             :show-close="false"
             :close-on-click-modal="false"
             :close-on-press-escape="false"
-            :visible.sync="permissionDialog">
+            v-model="permissionDialog">
             <div v-loading="permissionLoading">
                 <table class="permission-config">
+                    <tbody>
                     <tr>
                         <td></td>
                         <td>User</td>
@@ -118,9 +123,10 @@
                         <td>{{permission.group}}</td>
                         <td>{{permission.world}}</td>
                     </tr>
+                    </tbody>
                 </table>
             </div>
-            <span slot="footer" class="dialog-footer">
+            <template #footer>
                 <el-button 
                     size="small"
                     :disabled="permissionLoading"
@@ -131,35 +137,33 @@
                     type="primary"
                     :disabled="permissionLoading"
                     @click="savePermission">Save</el-button>
-            </span>
+            </template>
         </el-dialog>
         <el-dialog 
             style="text-align: center;"
-            :title="this.previewImage.name" 
+            :title="previewImage.name"
             :append-to-body="true"
             @closed="clearPreviewImage"
-            :visible.sync="previewImageDialog">
+            v-model="previewImageDialog">
             <img style="box-shadow: 0px 1px 3px 0px rgba(0,0,0,0.75);" 
-                :key="this.previewImage.path" 
-                :src="this.previewImage.path">
+                :key="previewImage.path"
+                :src="previewImage.path">
         </el-dialog>
     </div>
 </template>
 
 <script>
-import 'vue-context/src/sass/vue-context.scss';
-
-import Vue from 'vue';
-import ETreeItem from "./ETreeItem.vue";
-import debounce from 'lodash/debounce';
-import VueContext from 'vue-context';
+import EContextMenu from './EContextMenu.vue';
+import ETreeItem from './ETreeItem.vue';
+import { mapStores } from 'pinia';
 import { EventBus } from '../event-bus';
+import { useExplorerStore } from '../store';
 import { arrange } from '../utils';
 
 export default {
     components: {
         ETreeItem,
-        VueContext,
+        EContextMenu,
     },
 
     data() {
@@ -177,7 +181,7 @@ export default {
                 path: '\\',
                 type: 'folder',
             }],
-            treeHeight: '0px',
+            stopListening: [],
             contextItem: {},
             uploadDialog: false,
             uploadDialogBusy: false,
@@ -217,40 +221,30 @@ export default {
             }
 
             const root = this.treeData.find(item => item.path === '\\');
-            Vue.set(root, 'children', arrange(res));
+            root.children = arrange(res);
         })
         .catch(error => {
             alert('init root folder error');
             console.log(error);
         });
 
-        setTimeout(() => {
-            this.setTreeHeight();
-        });
-
-        jQuery(window).on('resize.ffexplorer', () => {
-            this.setTreeHeight();
-        });
-
-        this.$el.addEventListener('scroll', () => {
-            this.$refs.menu.close();
-        });
-
-        EventBus.$on('openContextMenu', data => {
-            this.$refs.menu.open(data.event);
-            Vue.set(this, 'contextItem', data.item);
-        });
-
-        EventBus.$on('openImage', this.openImage);
+        this.stopListening = [
+            EventBus.on('openContextMenu', ({ event, item }) => {
+                this.contextItem = item;
+                this.$refs.menu.open(event);
+            }),
+            EventBus.on('openImage', this.openImage),
+        ];
     },
 
-    beforeDestroy() {
-        EventBus.$off('openImage', this.openImage);
+    beforeUnmount() {
+        this.stopListening.forEach(stop => stop());
         ++this.previewRequest;
         this.clearPreviewImage();
     },
 
     computed: {
+        ...mapStores(useExplorerStore),
         isRoot() {
             return this.contextItem.path === '\\';
         },
@@ -428,7 +422,6 @@ export default {
             const loading = this.$loading({
                 lock: true,
                 text: 'Compressing',
-                spinner: 'el-icon-loading',
                 background: 'rgba(0, 0, 0, 0.7)',
                 customClass: 'compress-loading'
             });
@@ -499,8 +492,10 @@ export default {
 
         closePermissionDialog() {
             this.permissionDialog = false;
+        },
 
-            const chmod = {
+        openPermissionDialog() {
+            this.chmod = {
                 userRead: false,
                 userWrite: false,
                 userExecute: false,
@@ -512,12 +507,6 @@ export default {
                 worldExecute: false,
             };
 
-            setTimeout(() => {
-                Vue.set(this, 'chmod', chmod);
-            }, 300);
-        },
-
-        openPermissionDialog() {
             this.permissionDialog = true;
             this.permissionLoading = true;
             this.$ajax({
@@ -611,19 +600,13 @@ export default {
             });
         },
 
-        delayCall(action) {
-            setTimeout(() => {
-                this[action] && this[action]();
-            });
-        },
-
         isLockedFile(path) {
-            const {lockedFiles} = this.$store.state;
+            const {lockedFiles} = this.explorerStore;
             return lockedFiles.indexOf(path) > -1;
         },
 
         isLockedFolder(path) {
-            const {lockedFiles} = this.$store.state;
+            const {lockedFiles} = this.explorerStore;
 
             return lockedFiles.some(file => {
                 return file.indexOf(path) === 0;
@@ -634,7 +617,6 @@ export default {
             const loading = this.$loading({
                 lock: true,
                 text: 'Refreshing',
-                spinner: 'el-icon-loading',
                 background: 'rgba(0, 0, 0, 0.7)',
                 customClass: 'compress-loading'
             });
@@ -678,7 +660,7 @@ export default {
                             children.splice(idx, 1);
                         });
 
-                        Vue.set(item, 'children', arrange(children));
+                        item.children = arrange(children);
                     }
 
                     resolve();
@@ -812,7 +794,7 @@ export default {
                 return;
             }
 
-            EventBus.$emit('openFileEditor', {
+            EventBus.emit('openFileEditor', {
                 item: this.contextItem,
                 force: true
             });
@@ -924,7 +906,7 @@ export default {
                     this.refreshNode(parent).then(() => {
                         const eventName = this.contextItem.type === 'file' ? 'fileNameChanged' : 'folderNameChanged';
 
-                        EventBus.$emit(eventName, res.data, this.contextItem);
+                        EventBus.emit(eventName, res.data, this.contextItem);
 
                         done();
                     });
@@ -957,7 +939,7 @@ export default {
                     return this.refreshNode(parent).then(() => { 
                         const eventName = this.contextItem.type === 'file' ? 'fileDeleted' : 'folderDeleted';
 
-                        EventBus.$emit(eventName, this.contextItem);
+                        EventBus.emit(eventName, this.contextItem);
                         done();
                     });
                 }
@@ -966,16 +948,6 @@ export default {
                 alert('delete error.');
             });
         },
-
-        setTreeHeight: debounce(function() {
-            
-            const $ = jQuery;
-            const wHeight = $(window).height();
-
-            if ($('.e-folders').length) {
-                this.treeHeight = (wHeight - $('.e-folders').offset().top - 35) + 'px';
-            }
-        }, 100),
 
         getParent(root, path) {
             let node;
@@ -1017,7 +989,16 @@ export default {
 </script>
 
 <style lang="scss">
+.e-tree {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+}
+
 .e-folders {
+    flex: 1;
+    min-height: 0;
     overflow: auto;
     border: solid 1px #ddd;
 
@@ -1036,15 +1017,6 @@ export default {
         }
     }
 
-    .v-context {
-        min-width: 5rem;
-        padding: 0;
-
-        li {
-            cursor: pointer;
-            user-select: none;
-        }
-    }
 }
 
 .permission-dialog {
@@ -1066,9 +1038,12 @@ export default {
 }
 
 .el-loading-mask.compress-loading {
-    .el-icon-loading,
     .el-loading-text {
         color: #ccc;
+    }
+
+    .el-loading-spinner .path {
+        stroke: #ccc;
     }
 }
 </style>

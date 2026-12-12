@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
-const VueLoaderPlugin = require('vue-loader/lib/plugin');
+const { VueLoaderPlugin } = require('vue-loader');
+const { DefinePlugin } = require('webpack');
 const MiniCssExtractPlugin = require('mini-css-extract-plugin');
 
 const extractCss = {
@@ -77,22 +78,6 @@ module.exports = env => {
                         filename: 'fonts/[name][ext]'
                     }
                 },
-                {
-                    test: /\.m?js$/,
-                    exclude: /[\\/]node_modules[\\/]monaco-editor[\\/]/,
-                    loader: 'babel-loader',
-                    options: {
-                        plugins: [
-                            [
-                                'component',
-                                {
-                                    libraryName: 'element-ui',
-                                    styleLibraryName: 'theme-chalk',
-                                },
-                            ],
-                        ],
-                    },
-                },
             ]
         },
 
@@ -100,6 +85,11 @@ module.exports = env => {
 
         plugins: [
             new VueLoaderPlugin(),
+            new DefinePlugin({
+                __VUE_OPTIONS_API__: true,
+                __VUE_PROD_DEVTOOLS__: false,
+                __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: false,
+            }),
             new MiniCssExtractPlugin({
                 filename: 'app.css',
                 chunkFilename: 'chunks/[name].[contenthash:8].css',

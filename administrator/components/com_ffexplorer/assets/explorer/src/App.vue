@@ -1,45 +1,51 @@
 <template>
     <div class="ffexplorer-app">
-        <el-button v-if="permissions.filesRead" :disabled="!fileRootLabel" type="primary" icon="el-icon-folder" @click="setApp('explorer')">File Manager</el-button>
-        <el-button v-if="permissions.databaseRead" type="primary" icon="el-icon-coin" @click="setApp('database')">Database</el-button>
+        <el-button v-if="permissions.filesRead" :disabled="!fileRootLabel" type="primary" @click="explorerDialog = true">
+            <template #icon><Folder /></template>
+            File Manager
+        </el-button>
+        <el-button v-if="permissions.databaseRead" type="primary" @click="databaseDialog = true">
+            <template #icon><Coin /></template>
+            Database
+        </el-button>
         <p v-if="!permissions.filesRead && !permissions.databaseRead">You do not have permission to browse files or database tables.</p>
         <p v-if="permissions.filesRead && !fileRootLabel">The File Manager root is unavailable. Check the component options.</p>
         <el-dialog
             v-if="permissions.filesRead && fileRootLabel"
+            v-model="explorerDialog"
+            title="File Manager"
             width="99%"
-            class="ffexplorer-dialog explorer-app-dialog"
+            top="1vh"
+            class="ffexplorer-dialog"
+            modal-class="ffexplorer-overlay"
             :close-on-click-modal="false"
             :close-on-press-escape="false"
-            :append-to-body="true"
-            :visible.sync="explorerDialog"
-            :before-close="handleClose"
-            @opened="opened">
-            <EApp v-show="app === 'explorer'"/>
+            append-to-body>
+            <EApp />
         </el-dialog>
         <el-dialog
             v-if="permissions.databaseRead"
+            v-model="databaseDialog"
+            title="Database"
             width="99%"
-            class="ffexplorer-dialog database-app-dialog"
+            top="1vh"
+            class="ffexplorer-dialog"
+            modal-class="ffexplorer-overlay"
             :close-on-click-modal="false"
             :close-on-press-escape="false"
-            :append-to-body="true"
-            :visible.sync="databaseDialog"
-            :before-close="handleClose"
-            @opened="opened">
-            <DApp v-show="app === 'database'"/>
+            append-to-body>
+            <DApp />
         </el-dialog>
     </div>
 </template>
 
 <script>
+import { Coin, Folder } from '@element-plus/icons-vue';
 import EApp from './components/EApp.vue';
 import DApp from './components/DApp.vue';
 
 export default {
-    components: {
-        EApp,
-        DApp,
-    },
+    components: { Coin, Folder, EApp, DApp },
 
     data() {
         return {
@@ -47,39 +53,9 @@ export default {
             fileRootLabel: FF_EXPLORER_DATA.fileRootLabel,
             explorerDialog: false,
             databaseDialog: false,
-        }
+        };
     },
-
-    computed: {
-        app() {
-            return this.$store.state.app;
-        }
-    },
-
-    methods: {
-        opened() {
-            jQuery(window).trigger('resize.ffexplorer');
-        },
-
-        setApp(app) {
-            if (app === 'explorer') {
-                this.explorerDialog = true;
-            }
-            
-            if (app === 'database') {
-                this.databaseDialog = true;
-            }
-
-            this.$store.dispatch('setApp', app);
-        },
-
-        handleClose() {
-            this.explorerDialog = false;
-            this.databaseDialog = false;
-            this.$store.dispatch('setApp', '');
-        }
-    }
-}
+};
 </script>
 
 <style lang="scss">
@@ -91,33 +67,33 @@ export default {
     height: 30px !important;
 }
 
-.ffexplorer-dialog.el-dialog__wrapper {
+.ffexplorer-overlay .el-overlay-dialog {
     overflow: hidden;
+}
 
-    .el-dialog {
-        margin-top: 0 !important;
-        width: 99%;
-        height: 98%;
-        top: 1%;
-    }
+.el-dialog.ffexplorer-dialog {
+    --el-dialog-padding-primary: 0;
+    display: flex;
+    flex-direction: column;
+    height: 98vh;
 
     .el-dialog__body {
-        padding: 0 20px;
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-height: 0;
+        padding: 0 20px 12px;
+    }
+
+    .el-dialog__header {
+        padding: 8px 48px 0 20px;
     }
 
     .el-dialog__headerbtn {
-        top: 4px;
+        top: 0;
         right: 4px;
-    }
-
-    .el-dialog__header {
-        padding: 0px 20px 10px;
-    }
-}
-
-.ffexplorer-dialog.database-app-dialog {
-    .el-dialog__header {
-        padding: 20px 20px 10px;
+        width: 36px;
+        height: 32px;
     }
 }
 </style>

@@ -1,45 +1,38 @@
 <template>
-    <div class="d-sidebar-items" :style="{ height }">
+    <div class="d-sidebar-items">
         <table class="d-item-list">
-            <tr 
-                class="d-item" 
-                v-for="item in filtedList" 
-                :key="item.name"
-                :class="{active: item.name === activeTable}"
-                @click="selectTable(item.name)">
-                <td class="item-label">{{item.name}}</td>
-                <td class="item-size">
-                    <span>{{parseSize(item.size)}}</span>
-                    <div class="item-size-percent" :style="{width: getSizePercent(item.size) + '%' }"></div>
-                </td>
-            </tr>
+            <tbody>
+                <tr
+                    class="d-item"
+                    v-for="item in filteredList"
+                    :key="item.name"
+                    :class="{active: item.name === activeTable}"
+                    @click="selectTable(item.name)">
+                    <td class="item-label">{{item.name}}</td>
+                    <td class="item-size">
+                        <span>{{parseSize(item.size)}}</span>
+                        <div class="item-size-percent" :style="{width: getSizePercent(item.size) + '%' }"></div>
+                    </td>
+                </tr>
+            </tbody>
         </table>
     </div>
 </template>
 
 <script>
-import debounce from 'lodash/debounce';
-import Vue from 'vue';
+import { mapStores } from 'pinia';
+import { useExplorerStore } from '../store';
 
 export default {
 
     data() {
         return {
-            height: '0px',
             list: [],
             maxSize: 0,
         }
     },
 
     mounted() {
-        setTimeout(() => {
-            this.setListHeight();
-        });
-
-        jQuery(window).on('resize.ffexplorer', () => {
-            this.setListHeight();
-        });
-
         this.$ajax({
             task: 'db.tableList'
         })
@@ -49,7 +42,7 @@ export default {
             }
 
             if (res.data) {
-                Vue.set(this, 'list', res.data);
+                this.list = res.data;
                 
                 const sizes = res.data.map(item => +item.size);
 
@@ -59,8 +52,9 @@ export default {
     },
 
     computed: {
-        filtedList() {
-            const keyword = this.$store.state.db_keyword.toLowerCase();
+        ...mapStores(useExplorerStore),
+        filteredList() {
+            const keyword = this.explorerStore.databaseKeyword.toLowerCase();
         
             return this.list.filter(item => {
                 return item.name.toLowerCase().indexOf(keyword) > -1;
@@ -68,23 +62,14 @@ export default {
         },
 
         activeTable() {
-            return this.$store.state.activeTable;
+            return this.explorerStore.activeTable;
         }
     },
 
     methods: {
         selectTable(name) {
-            this.$store.commit('setActiveTable', name);
+            this.explorerStore.activeTable = name;
         },
-
-        setListHeight: debounce(function() {
-            const $ = jQuery;
-            const wHeight = $(window).height();
-
-            if ($('.d-sidebar-items').length) {
-                this.height = (wHeight - $('.d-sidebar-items').offset().top - 45) + 'px';
-            }
-        }, 100),
 
         parseSize(size) {
             const kb = Math.round(size / 1024);
@@ -112,6 +97,8 @@ export default {
 
 <style lang="scss">
 .d-sidebar-items {
+    flex: 1;
+    min-height: 0;
     overflow: auto;
     border: solid 1px #ddd;
     padding: 5px;
@@ -119,7 +106,7 @@ export default {
     .d-item-list {
         min-width: 100%;
 
-        > tr {
+        > tbody > tr {
             border-bottom: dashed 1px #ddd;
             cursor: pointer;
             user-select: none;

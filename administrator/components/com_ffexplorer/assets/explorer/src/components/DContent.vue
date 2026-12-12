@@ -19,13 +19,15 @@
                 </div>
                 <div class="header-toolbar-col filter-bar">
                     <div class="filter-col" style="margin-right: 5px; display: flex;">
-                        <el-select size="small" clearable v-model="filterCol">
+                        <!-- Atum hides tooltip poppers without the show class. -->
+                        <el-select size="small" clearable v-model="filterCol" popper-class="show">
                             <el-option 
                                 v-for="col in filterColumns" 
                                 :key="col"
-                                :value="col" >{{col}}</el-option>
+                                :value="col"
+                                :label="col" />
                         </el-select>
-                        <el-select size="small" v-model="filterMethod">
+                        <el-select size="small" v-model="filterMethod" popper-class="show">
                             <el-option :key="'equal'" :value="'equal'"  :label="'='"></el-option>
                             <el-option :key="'like_both'" :value="'like_both'" :label="'like %...%'"></el-option>
                             <el-option :key="'like_start'" :value="'like_start'" :label="'like ...%'"></el-option>
@@ -41,7 +43,7 @@
             </div>
             
         </div>
-        <div class="d-content-inner" :style="{height, overflow: loading ? 'hidden' : 'auto'}">
+        <div class="d-content-inner" :style="{overflow: loading ? 'hidden' : 'auto'}">
             <table class="d-content-table">
                 <thead>
                     <tr>
@@ -60,14 +62,14 @@
                 </tbody>
             </table>
         </div>
-        <div style="margin-top: 5px; text-align: right;">
+        <div class="d-content-pagination">
             <el-pagination
                 layout="jumper, prev, pager, next"
                 :page-size="50"
                 :hide-on-single-page="true"
                 :current-page="currentPage"
                 :total="total"
-                @current-change="changePage">
+                @update:current-page="changePage">
             </el-pagination>
         </div>
         <el-dialog
@@ -77,15 +79,15 @@
             :close-on-press-escape="!saving"
             :show-close="!saving"
             :destroy-on-close="true"
-            :custom-class="'dialog-edit'"
+            class="dialog-edit"
             :title="activeColumn + ' - Editor'"
-            :visible.sync="dialogEdit">
+            v-model="dialogEdit">
             <textarea 
                 v-model="dialogValue" 
                 style="width: 100%; box-sizing: border-box;" 
                 rows="15"
                 :disabled="saving"></textarea>
-            <span slot="footer" class="dialog-footer">
+            <template #footer>
                 <el-button 
                     size="small" 
                     :disabled="saving"
@@ -95,7 +97,7 @@
                     type="primary" 
                     :loading="saving"
                     @click="saveNode">Save</el-button>
-            </span>
+            </template>
         </el-dialog>
         <el-dialog
             width="60%"
@@ -104,11 +106,11 @@
             :close-on-press-escape="!saving"
             :show-close="!saving"
             :destroy-on-close="true"
-            :custom-class="'dialog-insert'"
+            class="dialog-insert"
             :title="table + ' - Insert record'"
-            :visible.sync="dialogInsert">
-            <form class="form-insert" v-loading="saving">
-                <table>
+            v-model="dialogInsert">
+            <form ref="insertForm" class="form-insert" v-loading="saving" @submit.prevent="insertRecord">
+                <table><tbody>
                     <tr v-for="column in cloneColumns" :key="column.name">
                         <th>{{column.name}}</th>
                         <td>{{column.type}}</td>
@@ -122,9 +124,9 @@
                                 :name="column.name">
                         </td>
                     </tr>
-                </table>
+                </tbody></table>
             </form>
-            <span slot="footer" class="dialog-footer">
+            <template #footer>
                 <el-button 
                     size="small" 
                     :disabled="saving"
@@ -134,7 +136,7 @@
                     type="primary" 
                     :loading="saving"
                     @click="insertRecord">Insert</el-button>
-            </span>
+            </template>
         </el-dialog>
         <el-dialog
             width="50%"
@@ -143,16 +145,16 @@
             :close-on-press-escape="!saving"
             :show-close="!saving"
             :destroy-on-close="true"
-            :custom-class="'dialog-insert'"
+            class="dialog-insert"
             :title="'Table `' + table + '`: Do you want to delete this record?'"
-            :visible.sync="dialogDelete">
-            <table>
+            v-model="dialogDelete">
+            <table><tbody>
                 <tr v-for="(value, key) in activeItem" :key="key">
                     <th>{{key}}</th>
                     <td>{{formatCell(value)}}</td>
                 </tr>
-            </table>
-            <span slot="footer" class="dialog-footer">
+            </tbody></table>
+            <template #footer>
                 <el-button 
                     size="small" 
                     :disabled="saving"
@@ -162,13 +164,14 @@
                     type="primary" 
                     :loading="saving"
                     @click="deleteRecord">Delete</el-button>
-            </span>
+            </template>
         </el-dialog>
     </div>
 </template>
 
 <script>
-import debounce from 'lodash/debounce';
+import { mapStores } from 'pinia';
+import { useExplorerStore } from '../store';
 
 export default {
     data() {
@@ -183,7 +186,6 @@ export default {
             canEditRows: false,
             canInsert: false,
             total: 0,
-            height: '0px',
             loading: false,
             currentPage: 1,
             activeColumn: '',
@@ -200,19 +202,14 @@ export default {
         };
     },
 
-    mounted() {
-        this.setContentHeight();
-        jQuery(window).on('resize.ffexplorer', this.setContentHeight);
-    },
-
-    beforeDestroy() {
-        jQuery(window).off('resize.ffexplorer', this.setContentHeight);
-        this.setContentHeight.cancel();
+    beforeUnmount() {
+        ++this.requestId;
     },
 
     computed: {
+        ...mapStores(useExplorerStore),
         table() {
-            return this.$store.state.activeTable;
+            return this.explorerStore.activeTable;
         },
 
         filterColumns() {
@@ -253,7 +250,7 @@ export default {
 
         doFilter() {
             const { filterCol, filterValue, filterMethod } = this;
-            this.appliedFilter = { filterCol, filterValue, filterMethod };
+            this.appliedFilter = { filterCol: filterCol || '', filterValue, filterMethod };
             this.currentPage = 1;
             this.resetScrollPosition();
             this.initTable();
@@ -282,7 +279,7 @@ export default {
 
         insertRecord() {
             if (this.dialogInsert && this.databaseWrite && this.canInsert && !this.loading) {
-                const data = jQuery('form.form-insert').serializeArray();
+                const data = jQuery(this.$refs.insertForm).serializeArray();
                 this.mutate('db.insertRecord', { data: JSON.stringify(data) }, 'Record inserted.');
             }
         },
@@ -362,13 +359,6 @@ export default {
             return value === null || value === undefined ? '' : String(value).substring(0, 100);
         },
 
-        setContentHeight: debounce(function () {
-            const $inner = jQuery(this.$el).find('.d-content-inner');
-            if ($inner.length) {
-                this.height = (jQuery(window).height() - $inner.offset().top - 50) + 'px';
-            }
-        }, 100),
-
         async initTable() {
             const table = this.table;
             const request = ++this.requestId;
@@ -404,7 +394,6 @@ export default {
                 Object.assign(this, { columns, total, items, recordKeys, canEditRows, canInsert });
                 this.currentPage = page;
                 this.loadedTable = table;
-                this.setContentHeight();
             } catch {
                 if (isCurrent()) {
                     alert('Could not load the table.');
@@ -427,7 +416,9 @@ export default {
 
 <style lang="scss">
 .d-content {
+    display: flex;
     flex: 1;
+    flex-direction: column;
     margin-left: 10px;
     overflow: hidden;
 
@@ -436,6 +427,7 @@ export default {
     }
 
     .d-content-header {
+        flex: none;
         min-height: 38px;
         display: flex;
 
@@ -457,19 +449,20 @@ export default {
                 }
             }
 
-            select {
-                width: unset;
-                margin: 0;
+            .filter-col > .el-select {
+                width: 120px;
+                margin-inline-end: 4px;
             }
 
-            input {
-                margin: 0;
+            .filter-col > .el-input {
                 width: 150px;
             }
         }
     }
 
     .d-content-inner {
+        flex: 1;
+        min-height: 0;
         overflow: auto;
         border: solid 1px #ddd;
     }
@@ -516,14 +509,15 @@ export default {
         }
     }
 
-    .el-select {
-        .el-input__inner {
-            background-color: unset;
-        }
+    .d-content-pagination {
+        display: flex;
+        flex: none;
+        justify-content: flex-end;
+        margin-top: 5px;
     }
 
     .el-button + .el-button {
-        margin-left: 0;
+        margin-inline-start: 4px;
     }
 }
 
@@ -541,7 +535,7 @@ export default {
     table {
         width: 100%;
 
-        > tr {
+        > tbody > tr {
             border-bottom: dashed 1px #ddd;
 
             th {
