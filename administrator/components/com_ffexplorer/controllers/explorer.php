@@ -8,7 +8,7 @@
  * @license     MIT
  */
 
-use Joomla\Archive\Archive;
+use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Factory;
 use Joomla\Filesystem\File;
 use Joomla\Filesystem\Folder;
@@ -18,6 +18,7 @@ defined('_JEXEC') or die('Restricted access');
 
 require_once __DIR__ . '/../helpers/taskcontroller.php';
 require_once __DIR__ . '/../helpers/paths.php';
+require_once __DIR__ . '/../helpers/archiveextractor.php';
 
 class FfexplorerControllerExplorer extends FfexplorerTaskController
 {
@@ -425,6 +426,10 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
         $target = $this->requestedDirectory($paths, 'target');
         $this->requireFile($source);
 
+        $params = ComponentHelper::getParams('com_ffexplorer');
+        $maxMegabytes = max(1, min(intdiv(PHP_INT_MAX, 1048576), (int) $params->get('extract_max_megabytes', 1024)));
+        $maxEntries = max(1, (int) $params->get('extract_max_entries', 10000));
+
         $workspace = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'ffexplorer-' . bin2hex(random_bytes(16));
         if (!mkdir($workspace, 0700)) {
             throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_EXTRACT_TEMP_DIR');
@@ -432,13 +437,8 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
 
         $created = array();
         try {
-            // Keep the unpacker away from existing paths and links in the destination.
-            $staging = $workspace . DIRECTORY_SEPARATOR . 'contents';
-            if (!mkdir($staging, 0700) || !(new Archive(array('tmp_path' => $workspace)))->extract($source, $staging)) {
-                throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ARCHIVE_EXTRACT');
-            }
-
-            $stagedPaths = new FfexplorerPaths($staging);
+            $stagedPaths = new FfexplorerPaths($workspace);
+            (new FfexplorerArchiveExtractor($stagedPaths, $maxMegabytes * 1048576, $maxEntries))->extract($source);
             $staging = $stagedPaths->existing('', true);
             $destinations = array($staging => $target);
 
@@ -453,6 +453,9 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
 
             unset($destinations[$staging]);
             foreach ($destinations as $entry => $destination) {
+                $parent = $paths->existing($paths->relative(dirname($destination)), true);
+                $this->requireDirectory($parent);
+                $destination = $paths->child($parent, basename($destination));
                 if (is_dir($entry)) {
                     if (!is_dir($destination)) {
                         if (!mkdir($destination)) {

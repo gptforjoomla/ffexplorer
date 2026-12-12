@@ -15,12 +15,40 @@
             filter="raw"
             validate="ffexplorerroot"
         />
+        <field
+            name="extract_max_megabytes"
+            type="number"
+            label="COM_FFEXPLORER_EXTRACT_MAX_MEGABYTES"
+            description="COM_FFEXPLORER_EXTRACT_MAX_MEGABYTES_DESC"
+            default="1024"
+            min="1"
+            step="1"
+            filter="uint"
+        />
+        <field
+            name="extract_max_entries"
+            type="number"
+            label="COM_FFEXPLORER_EXTRACT_MAX_ENTRIES"
+            description="COM_FFEXPLORER_EXTRACT_MAX_ENTRIES_DESC"
+            default="10000"
+            min="1"
+            step="1"
+            filter="uint"
+        />
     </fieldset>
     <fieldset
         name="permissions"
         label="JCONFIG_PERMISSIONS_LABEL"
         description="JCONFIG_PERMISSIONS_DESC"
     >
+        <field
+            name="read_access_warning"
+            type="note"
+            class="alert alert-warning"
+            label="COM_FFEXPLORER_READ_ACCESS_WARNING"
+            description="COM_FFEXPLORER_READ_ACCESS_WARNING_DESC"
+            filter="unset"
+        />
 		<field
 			name="rules"
 			type="rules"

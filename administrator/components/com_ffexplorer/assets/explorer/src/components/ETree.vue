@@ -71,8 +71,12 @@
                 <div>
                     <label class="form-label" for="ffexplorer-archive-target">{{ $t('COMPRESS_TARGET') }}</label>
                     <input id="ffexplorer-archive-target" type="text" class="form-control" dir="ltr"
-                        aria-describedby="ffexplorer-archive-target-help" required :disabled="compressing" v-model.trim="compressDraft.target">
+                        aria-describedby="ffexplorer-archive-target-help ffexplorer-archive-target-warning"
+                        required :disabled="compressing" v-model.trim="compressDraft.target">
                     <div id="ffexplorer-archive-target-help" class="form-text">{{ $t('COMPRESS_TARGET_HELP') }}</div>
+                </div>
+                <div id="ffexplorer-archive-target-warning" class="alert alert-warning mb-0" dir="auto">
+                    {{ $t('COMPRESS_TARGET_WARNING') }}
                 </div>
                 <div v-if="compressError" class="alert alert-danger mb-0" role="alert">{{ compressError }}</div>
             </form>
