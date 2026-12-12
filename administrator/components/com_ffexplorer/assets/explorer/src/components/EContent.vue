@@ -13,7 +13,7 @@
                 :title="file.path"
                 @click="open(file)"
             >
-                <div class="file-status is-saving" v-if="file.status === 'saving'">•</div>
+                <div class="file-status is-saving" v-if="file.status === 'opening' || file.status === 'saving'">•</div>
                 <div class="file-status is-dirty" v-if="file.status === 'dirty'">•</div>
                 <div class="tab-item-title">{{file.name}}</div>
                 <svg 

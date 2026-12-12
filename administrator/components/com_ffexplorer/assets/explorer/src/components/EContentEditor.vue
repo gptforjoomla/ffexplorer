@@ -6,8 +6,27 @@
 import {EventBus} from '../event-bus';
 import debounce from 'lodash/debounce';
 
-let editor = false;
+let editor = null;
+let editorModule;
 let eData = {};
+let modelNumber = 0;
+
+const languages = {
+    css: 'css',
+    gitignore: 'markdown',
+    html: 'html',
+    ini: 'ini',
+    js: 'javascript',
+    json: 'json',
+    less: 'less',
+    md: 'markdown',
+    php: 'php',
+    scss: 'scss',
+    sql: 'mysql',
+    svg: 'html',
+    ts: 'typescript',
+    xml: 'xml',
+};
 
 export default {
     data() {
@@ -20,7 +39,7 @@ export default {
 
     mounted() {
         eData = {};
-        editor = false;
+        editor = null;
 
         EventBus.$on('fileNameChanged', (newFile, oldFile) => {
             if (eData[oldFile.path]) {
@@ -93,121 +112,104 @@ export default {
         });
 
         setTimeout(() => {
-            const loading = this.$loading({
-                lock: true,
-                text: 'Refreshing',
-                spinner: 'el-icon-loading',
-                background: 'rgba(0, 0, 0, 0.7)',
-                customClass: 'compress-loading'
-            });
-
-            const baseUrl = Joomla.getOptions('system.paths').baseFull;
-
-            this.loader().then(() => {
-                window.require.config({
-                    paths: {
-                        'vs': baseUrl + 'components/com_ffexplorer/assets/monaco/min/vs'
-                    }
-                });
-
-                this.createEditor().then(() => {
-                    loading.close();
-                    this.resizeEditorLayout();
-                });
-            })
-        });
-
-        setTimeout(() => {
             this.computeEditorHeight();
         });
     },
 
     methods: {
-        loader() {
-            return new Promise((resolve, reject) => {
-                const head = document.getElementsByTagName('head')[0]
-                const script = document.createElement('script')
-
-                script.type = 'text/javascript'
-                script.addEventListener('load', function () {
-                    resolve(script)
-                })
-                script.src = Joomla.getOptions('system.paths').root + '/administrator/components/com_ffexplorer/assets/monaco/min/vs/loader.js';
-
-                head.appendChild(script)
-            });
-        },
-
         async initEditor(file, force) {
-            if (!editor) {
-                await this.createEditor();
-            }
-
             const path = file.path;
+            let monaco;
+
+            try {
+                monaco = await this.createEditor();
+            } catch (error) {
+                console.error('Could not load the code editor.', error);
+                alert('Could not load the code editor.');
+                this.emitEditorStatus({status: 'normal', path});
+                this.$emit('removeFile', path);
+                return;
+            }
 
             if (this.current === path && !force) {
                 return;
             }
 
             if (this.current && eData[this.current]) {
-                eData[this.current].model = editor.getModel();
                 eData[this.current].state = editor.saveViewState();
             }
 
             this.current = path;
+            const existing = eData[path];
+            let data = existing;
 
-            if (!eData[path] || force) {
+            if (!data) {
                 const language = this.parseLanguage(file.name);
-                const sampleModel = monaco.editor.createModel('loading...', language);
+                const uri = monaco.Uri.from({
+                    scheme: 'inmemory',
+                    path: '/ffexplorer/' + (++modelNumber) + '/' + file.name,
+                });
+                const model = monaco.editor.createModel('', language, uri);
 
-                const _data = {
-                    model: sampleModel,
-                    state: {},
-                    lastSaved: sampleModel.getAlternativeVersionId(),
-                    status: 'opening',
+                data = {
+                    model,
+                    state: null,
+                    lastSaved: model.getAlternativeVersionId(),
+                    status: 'normal',
                     readOnly: true,
-                    path: path,
+                    path,
                 };
 
-                eData[path] = _data;
-
-                this.emitEditorStatus(_data);
-                this.$store.commit('lock', path);
-
-                this.getFileContent(path).then(res => {
-                    _data.status = 'normal';
-                    _data.readOnly = !FF_EXPLORER_DATA.permissions.filesWrite;
-                    _data.model = monaco.editor.createModel(res.content, language);
-                    _data.model.onDidChangeContent(() => {
-                        if (_data.status === 'saving') {
-                            return;
-                        }
-
-                        this.checkDirty(_data);
-                        this.emitEditorStatus(_data);
-                    });
-
-                    this.emitEditorStatus(_data);
-
-                    if (this.current === _data.path) {
-                        editor.layout();
-                        this.updateEditor(_data);
+                eData[path] = data;
+                model.onDidChangeContent(() => {
+                    if (data.status === 'opening' || data.status === 'saving') {
+                        return;
                     }
-                })
-                .catch(error => {
-                    alert('Could not open this file');
 
-                    _data.status = 'normal';
-                    this.emitEditorStatus(_data);
-                    this.$emit('removeFile', _data.path);
-                })
-                .finally(() => {
-                    this.$store.commit('unlock', path);
+                    this.checkDirty(data);
+                    this.emitEditorStatus(data);
                 });
             }
-            
-            this.updateEditor(eData[path]);
+
+            if (data.status === 'opening' || data.status === 'saving' || (existing && !force)) {
+                this.updateEditor(data);
+                return;
+            }
+
+            const wasReadOnly = data.readOnly;
+            data.status = 'opening';
+            data.readOnly = true;
+            this.emitEditorStatus(data);
+            this.$store.commit('lock', path);
+            this.updateEditor(data);
+
+            try {
+                const {content} = await this.getFileContent(path);
+                data.model.setValue(content);
+                data.lastSaved = data.model.getAlternativeVersionId();
+                data.status = 'normal';
+                data.readOnly = !FF_EXPLORER_DATA.permissions.filesWrite;
+                this.emitEditorStatus(data);
+
+                if (this.current === data.path) {
+                    editor.updateOptions({readOnly: data.readOnly});
+                }
+            } catch {
+                alert('Could not open this file.');
+                data.readOnly = wasReadOnly;
+                this.checkDirty(data);
+                this.emitEditorStatus(data);
+
+                if (!existing) {
+                    this.$emit('removeFile', data.path);
+                } else if (this.current === data.path) {
+                    editor.updateOptions({readOnly: data.readOnly});
+                }
+            } finally {
+                this.$store.commit('unlock', path);
+            }
         },
+
 
         checkDirty(data) {
             const isDirty = data.lastSaved !== data.model.getAlternativeVersionId();
@@ -226,38 +228,11 @@ export default {
         },
 
         parseLanguage(name) {
-            const langs = {
-/*************  ✨ Windsurf Command 🌟  *************/
-                js: 'javascript',
-                php: 'php',
-                scss: 'scss',
-                css: 'css',
-                gitignore: 'markdown',
-                less: 'less',
-                sql: 'mysql',
-                ini: 'ini',
-                xml: 'xml',
-                html: 'html',
-                ini: 'ini',
-                js: 'javascript',
-                svg: 'html',
-                json: 'json',
-                less: 'less',
-                md: 'markdown',
-                php: 'php',
-                scss: 'scss',
-                sql: 'mysql',
-                gitignore: 'markdown',
-/*******  3e7cddcf-6fa6-4230-8e5c-af2974c6979e  *******/
-            };
-
-            if (name.indexOf('.') === -1) {
-                return '';
-            }
-
-            const ext = name.split('.').pop();
-            return langs[ext] ? langs[ext] : '';
+            const dot = name.lastIndexOf('.');
+            const extension = dot === -1 ? '' : name.slice(dot + 1).toLowerCase();
+            return languages[extension] || 'plaintext';
         },
+
 
         saveContent(path, content) {
             return new Promise((resolve, reject) => {
@@ -368,84 +343,80 @@ export default {
             });
         },
 
-        createEditor() {
-            return new Promise((resolve, reject) => {
-                window.require(['vs/editor/editor.main'], () => {
-                    const monaco = window.monaco;
-                    if (!this.initedSnippet) {
-                        this.addSnippet(monaco);
-                        this.initedSnippet = true;
-                    }
-
-                    if (!editor) {
-                        editor = monaco.editor.create(this.$el, {
-                            model: null,
-                        });
-                    }
-
-                    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
-                        const path = this.current;
-                        const data = eData[path];
-
-                        if (!data || data.status === 'saving' || data.readOnly) {
-                            return;
-                        }
-
-                        data.status = 'saving';
-
-                        this.emitEditorStatus(data);
-                        this.$store.commit('lock', path);
-
-                        const content = editor.getValue();
-                        const tmpSaved = data.model.getAlternativeVersionId();
-
-                        this.saveContent(path, content).then(res => {
-                            if (res.error) {
-                                alert(res.error)
-                            } else {
-                                data.lastSaved = tmpSaved;
-                            }
-
-                            this.$store.commit('unlock', path);
-                        })
-                        .catch(error => {
-                            alert('save error');
-                            console.log(error);
-
-                            this.$store.commit('unlock', path);
-                        })
-                        .finally(() => {
-                            this.checkDirty(data);
-                            this.emitEditorStatus(data);
-                        });
-                    });
-
-                    editor.addAction({
-                        id: 'copy-relative-path',
-                        label: 'Copy Relative Path',
-                        contextMenuGroupId: 'navigation',
-                        run: ed => {
-                            navigator.clipboard.writeText(this.current).then(() => {
-                                this.$message({
-                                    type: 'success',
-                                    message: 'Copied'
-                                });
-                            })
-                        }
-                    })
-
-                    resolve();
+        async createEditor() {
+            if (!editorModule) {
+                editorModule = import(/* webpackChunkName: "monaco" */ '../monaco').catch(error => {
+                    editorModule = null;
+                    throw error;
                 });
+            }
+
+            const {default: monaco} = await editorModule;
+            if (editor) {
+                return monaco;
+            }
+
+            if (!this.initedSnippet) {
+                this.addSnippet(monaco);
+                this.initedSnippet = true;
+            }
+
+            editor = monaco.editor.create(this.$el, {model: null});
+            editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, async () => {
+                const path = this.current;
+                const data = eData[path];
+
+                if (!data || data.status === 'saving' || data.readOnly) {
+                    return;
+                }
+
+                data.status = 'saving';
+                this.emitEditorStatus(data);
+                this.$store.commit('lock', path);
+
+                const content = data.model.getValue();
+                const savedVersion = data.model.getAlternativeVersionId();
+
+                try {
+                    const response = await this.saveContent(path, content);
+                    if (response.error) {
+                        alert(response.error);
+                    } else {
+                        data.lastSaved = savedVersion;
+                    }
+                } catch (error) {
+                    alert('Could not save this file.');
+                    console.error(error);
+                } finally {
+                    this.$store.commit('unlock', path);
+                    this.checkDirty(data);
+                    this.emitEditorStatus(data);
+                }
             });
+
+            editor.addAction({
+                id: 'copy-relative-path',
+                label: 'Copy Relative Path',
+                contextMenuGroupId: 'navigation',
+                run: () => navigator.clipboard.writeText(this.current).then(() => {
+                    this.$message({type: 'success', message: 'Copied'});
+                }),
+            });
+
+            return monaco;
         },
 
+
         removeFile(path) {
+            if (eData[path]) {
+                eData[path].model.dispose();
+            }
             delete eData[path];
         },
 
         resetEditor() {
             editor && editor.dispose();
-            editor = '';
+            editor = null;
             this.current = '';
         },
 

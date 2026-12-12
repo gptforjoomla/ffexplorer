@@ -26,7 +26,7 @@ try {
         'admin/language/en-GB.com_ffexplorer.sys.ini' => "$language/en-GB.com_ffexplorer.sys.ini",
     );
 
-    foreach (array('controllers', 'helpers', 'views', 'assets/explorer/dist', 'assets/monaco') as $directory) {
+    foreach (array('controllers', 'helpers', 'views', 'assets/explorer/dist') as $directory) {
         $iterator = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator("$component/$directory", FilesystemIterator::SKIP_DOTS)
         );

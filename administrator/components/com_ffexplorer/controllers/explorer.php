@@ -47,7 +47,15 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
 
         $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file);
 
-        if ($mime === false || (strpos($mime, 'text') === false && strpos($mime, 'x-empty') === false)) {
+        $textFormats = array(
+            'application/javascript',
+            'application/json',
+            'application/x-empty',
+            'application/xml',
+            'image/svg+xml',
+            'inode/x-empty',
+        );
+        if ($mime === false || (strpos($mime, 'text/') !== 0 && !in_array($mime, $textFormats, true))) {
             throw new FfexplorerRequestException('Could not open this file as text.');
         }
 
