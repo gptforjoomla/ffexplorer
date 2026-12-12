@@ -11,7 +11,7 @@
         </div>
         <EContextMenu ref="menu">
             <li role="none" class="menu-divider" v-if="canWrite && !isRoot">
-                <button type="button" role="menuitem" @click="compress">{{ $t('COMPRESS') }}</button>
+                <button type="button" role="menuitem" @click="openCompressDialog">{{ $t('COMPRESS') }}</button>
             </li>
             <li role="none" class="menu-divider" v-if="canWrite && isArchive">
                 <button type="button" role="menuitem" @click="extract">{{ $t('EXTRACT') }}</button>
@@ -53,6 +53,36 @@
                 <button type="button" role="menuitem" @click="copyPathToClipboard">{{ $t('COPY_PATH') }}</button>
             </li>
         </EContextMenu>
+        <el-dialog
+            :title="$t('COMPRESS')"
+            :append-to="$overlayTarget"
+            :destroy-on-close="true"
+            :close-on-click-modal="false"
+            :close-on-press-escape="!compressing"
+            :show-close="!compressing"
+            footer-class="d-flex justify-content-end gap-1"
+            v-model="compressDialog">
+            <form v-if="compressDraft" id="ffexplorer-compress-form" class="d-grid gap-3" @submit.prevent="compress">
+                <div>
+                    <label class="form-label" for="ffexplorer-archive-name">{{ $t('COMPRESS_NAME') }}</label>
+                    <input id="ffexplorer-archive-name" type="text" class="form-control" dir="ltr"
+                        required :disabled="compressing" v-model.trim="compressDraft.name">
+                </div>
+                <div>
+                    <label class="form-label" for="ffexplorer-archive-target">{{ $t('COMPRESS_TARGET') }}</label>
+                    <input id="ffexplorer-archive-target" type="text" class="form-control" dir="ltr"
+                        aria-describedby="ffexplorer-archive-target-help" required :disabled="compressing" v-model.trim="compressDraft.target">
+                    <div id="ffexplorer-archive-target-help" class="form-text">{{ $t('COMPRESS_TARGET_HELP') }}</div>
+                </div>
+                <div v-if="compressError" class="alert alert-danger mb-0" role="alert">{{ compressError }}</div>
+            </form>
+            <template #footer>
+                <button type="button" class="btn btn-sm btn-secondary" :disabled="compressing"
+                    @click="compressDialog = false">{{ $t('CANCEL') }}</button>
+                <button type="submit" form="ffexplorer-compress-form" class="btn btn-sm btn-primary"
+                    :disabled="compressing" :aria-busy="compressing">{{ $t('COMPRESS') }}</button>
+            </template>
+        </el-dialog>
         <el-dialog 
             :title="$t('UPLOAD')"
             :append-to="$overlayTarget"
@@ -185,6 +215,10 @@ export default {
             }],
             stopListening: [],
             contextItem: {},
+            compressDialog: false,
+            compressDraft: null,
+            compressing: false,
+            compressError: '',
             uploadDialog: false,
             uploadDialogBusy: false,
             uploadUrl,
@@ -418,8 +452,27 @@ export default {
             $form.submit();
         },
 
+        openCompressDialog() {
+            const { name, path, type } = this.contextItem;
+            const extension = name.lastIndexOf('.');
+            const basename = type === 'file' && extension > 0 ? name.slice(0, extension) : name;
+            this.compressDraft = {
+                path,
+                name: `${basename}.zip`,
+                target: path.slice(0, path.lastIndexOf('\\')).replaceAll('\\', '/') || '/',
+            };
+            this.compressError = '';
+            this.compressDialog = true;
+        },
+
         async compress() {
-            const path = this.contextItem.path;
+            if (this.compressing) {
+                return;
+            }
+
+            this.compressing = true;
+            this.compressError = '';
+            const { path, name, target } = this.compressDraft;
             const loading = this.$loading({
                 lock: true,
                 text: this.$t('COMPRESSING'),
@@ -428,20 +481,22 @@ export default {
             });
 
             try {
-                const response = await this.$ajax({ task: 'explorer.compress', path });
+                const response = await this.$ajax({ task: 'explorer.compress', path, name, target });
                 if (!response?.success) {
-                    alert(response?.error || this.$t('COMPRESS_FAILED'));
+                    this.compressError = response?.error || this.$t('COMPRESS_FAILED');
                     return;
                 }
 
+                this.compressDialog = false;
                 this.$message({
                     type: 'success',
-                    message: this.$t('COMPRESS_DONE'),
+                    message: this.$t('COMPRESS_DONE', response.path.replaceAll('\\', '/')),
                 });
 
-                const parent = this.getParent(this.treeData[0], path);
-                if (parent) {
-                    await this.refreshNode(parent).catch(error => {
+                const destination = response.path.slice(0, response.path.lastIndexOf('\\')) || '\\';
+                const folder = this.findItemByPath(this.treeData[0], destination);
+                if (folder) {
+                    await this.refreshNode(folder).catch(error => {
                         if (typeof error !== 'string') {
                             alert(this.$t('REFRESH_FAILED'));
                         }
@@ -449,8 +504,9 @@ export default {
                 }
             } catch (error) {
                 const interrupted = [502, 504].includes(error?.status);
-                alert(this.$t(interrupted ? 'COMPRESS_INTERRUPTED' : 'COMPRESS_FAILED'));
+                this.compressError = this.$t(interrupted ? 'COMPRESS_INTERRUPTED' : 'COMPRESS_FAILED');
             } finally {
+                this.compressing = false;
                 loading.close();
             }
         },

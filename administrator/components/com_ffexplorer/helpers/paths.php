@@ -186,7 +186,7 @@ final class FfexplorerPaths
         }
     }
 
-    private function samePath($left, $right)
+    public function samePath($left, $right)
     {
         return DIRECTORY_SEPARATOR === '\\' ? strcasecmp($left, $right) === 0 : $left === $right;
     }

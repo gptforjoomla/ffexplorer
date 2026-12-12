@@ -286,8 +286,27 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
     {
         $paths = $this->paths(true);
         $path = $paths->existing($this->input->getString('path', ''));
-        $directory = dirname($path);
-        $name = pathinfo($path, PATHINFO_FILENAME);
+        $directory = $this->input->get('target', null, 'raw') === null
+            ? dirname($path)
+            : $this->requestedDirectory($paths, 'target');
+        $name = $this->input->get('name', null, 'raw');
+        if ($name === null) {
+            $name = pathinfo($path, PATHINFO_FILENAME);
+        } else {
+            if (!is_string($name)) {
+                throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_INVALID_NAME');
+            }
+
+            $name = trim($name, ' ');
+            if (str_ends_with(strtolower($name), '.zip')) {
+                $name = rtrim(substr($name, 0, -4), ' ');
+            }
+
+            if ($name === '' || $name === '.' || $name === '..') {
+                throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_INVALID_NAME');
+            }
+        }
+        $paths->child($directory, $name . '.zip');
 
         if (!class_exists(ZipArchive::class)) {
             throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ARCHIVE_ZIP_REQUIRED');
@@ -301,14 +320,14 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
             }
 
             $this->writeArchive($paths, $path, $temporary);
-            $this->publishArchive($paths, $directory, $name, $temporary);
+            $archive = $this->publishArchive($paths, $directory, $name, $temporary);
         } finally {
             if ($temporary !== false && is_file($temporary)) {
                 @unlink($temporary);
             }
         }
 
-        $this->response('success', true);
+        $this->sendJson(array('success' => true, 'path' => $paths->relative($archive)));
     }
 
     private function writeArchive(FfexplorerPaths $paths, string $source, string $temporary): void
@@ -323,6 +342,11 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
             if (is_dir($source)) {
                 $offset = strlen(rtrim(dirname($source), DIRECTORY_SEPARATOR)) + 1;
                 foreach ($paths->tree($source) as $entry) {
+                    // The destination may be inside the source folder.
+                    if ($paths->samePath($entry, $temporary)) {
+                        continue;
+                    }
+
                     $name = str_replace(DIRECTORY_SEPARATOR, '/', substr($entry, $offset));
                     $this->addArchiveEntry($archive, $entry, $name);
                 }
@@ -364,7 +388,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
         }
     }
 
-    private function publishArchive(FfexplorerPaths $paths, string $directory, string $name, string $temporary): void
+    private function publishArchive(FfexplorerPaths $paths, string $directory, string $name, string $temporary): string
     {
         for ($index = 0; $index < 100; ++$index) {
             $suffix = $index === 0 ? '' : '(' . $index . ')';
@@ -388,7 +412,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
                 throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ARCHIVE_DESTINATION');
             }
 
-            return;
+            return $target;
         }
 
         throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ARCHIVE_NAME');
@@ -484,8 +508,8 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
 
     private function requestedDirectory(FfexplorerPaths $paths, $field)
     {
-        $relative = $this->input->getString($field, '');
-        if ($relative === '') {
+        $relative = $this->input->get($field, '', 'raw');
+        if (!is_string($relative) || $relative === '') {
             throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_DESTINATION_REQUIRED');
         }
 
