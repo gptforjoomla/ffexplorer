@@ -6,6 +6,7 @@
 import {EventBus} from '../event-bus';
 import { mapStores } from 'pinia';
 import { useExplorerStore } from '../store';
+import { translate } from '../utils';
 
 let editor = null;
 let editorModule;
@@ -118,8 +119,8 @@ export default {
                 if (this.isUnmounted) {
                     return;
                 }
-                console.error('Could not load the code editor.', error);
-                alert('Could not load the code editor.');
+                console.error(this.$t('EDITOR_LOAD_FAILED'), error);
+                alert(this.$t('EDITOR_LOAD_FAILED'));
                 this.emitEditorStatus({status: 'normal', path});
                 this.$emit('remove-file', path);
                 return;
@@ -196,7 +197,7 @@ export default {
                 if (this.isUnmounted) {
                     return;
                 }
-                alert('Could not open this file.');
+                alert(this.$t('FILE_OPEN_FAILED'));
                 data.readOnly = wasReadOnly;
                 this.checkDirty(data);
                 this.emitEditorStatus(data);
@@ -300,7 +301,7 @@ export default {
                                 {
                                     label: 'pre',
                                     kind: monaco.languages.CompletionItemKind.Function,
-                                    documentation: "Print Result",
+                                    documentation: translate('PRINT_RESULT'),
                                     insertText: "echo '<pre>' . print_r(${1:true}, 1) . '</pre>';",
                                     insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
                                     range: range
@@ -308,7 +309,7 @@ export default {
                                 {
                                     label: 'd',
                                     kind: monaco.languages.CompletionItemKind.Function,
-                                    documentation: "Print Result and Die",
+                                    documentation: translate('PRINT_AND_EXIT'),
                                     insertText: "die('<pre>'.print_r(${1:true}, 1).'</pre>');",
                                     insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
                                     range: range
@@ -391,7 +392,7 @@ export default {
                     }
                 } catch (error) {
                     if (!this.isUnmounted) {
-                        alert('Could not save this file.');
+                        alert(this.$t('FILE_SAVE_FAILED'));
                         console.error(error);
                     }
                 } finally {
@@ -405,10 +406,10 @@ export default {
 
             editor.addAction({
                 id: 'copy-relative-path',
-                label: 'Copy Relative Path',
+                label: this.$t('COPY_PATH'),
                 contextMenuGroupId: 'navigation',
                 run: () => navigator.clipboard.writeText(this.current).then(() => {
-                    this.$message({type: 'success', message: 'Copied'});
+                    this.$message({type: 'success', message: this.$t('COPIED')});
                 }),
             });
 

@@ -170,17 +170,17 @@ export default {
                 return;
             }
             if (current.status === 'saving') {
-                alert('Saving. Can not close for now.')
+                alert(this.$t('SAVING_TAB'))
                 return;
             }
 
             if (current.status === 'opening') {
-                alert('Opening. Can not close for now.')
+                alert(this.$t('OPENING_TAB'))
                 return;
             }
 
             if (current.status === 'dirty') {
-                const ok = confirm("Your content haven't saved yet. Do you want to close without saving?");
+                const ok = confirm(this.$t('UNSAVED_TAB'));
                 if (!ok) {
                     return;
                 }

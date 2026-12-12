@@ -4,7 +4,7 @@
             <el-input
                 class="d-sidebar-table-search" 
                 type="text" 
-                placeholder="search table..."
+                :placeholder="$t('SEARCH_TABLE')"
                 size="small"
                 v-model="explorerStore.databaseKeyword" />
         </div>

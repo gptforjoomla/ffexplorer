@@ -10,6 +10,8 @@
 
 use Joomla\CMS\Factory;
 use Joomla\CMS\HTML\HTMLHelper;
+use Joomla\CMS\Language\LanguageHelper;
+use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\View\HtmlView;
 use Joomla\CMS\Session\Session;
 use Joomla\CMS\Toolbar\ToolbarHelper;
@@ -24,7 +26,7 @@ class FfexplorerViewExplorer extends HtmlView
 {
     public function display($tpl = null)
     {
-        ToolbarHelper::title('FF Explorer');
+        ToolbarHelper::title(Text::_('COM_FFEXPLORER'));
         ToolbarHelper::preferences('com_ffexplorer');
 
         HTMLHelper::_('jquery.framework');
@@ -40,9 +42,14 @@ class FfexplorerViewExplorer extends HtmlView
 
         $csrfToken = Session::getFormToken();
         
-        $language = array(
-            
-        );
+        $language = Factory::getApplication()->getLanguage();
+
+        $english = LanguageHelper::parseIniFile(dirname(__DIR__, 2) . '/language/en-GB/com_ffexplorer.ini');
+        foreach (array_keys($english) as $key) {
+            if (str_starts_with($key, 'COM_FFEXPLORER_UI_')) {
+                Text::script($key);
+            }
+        }
 
         $config = Factory::getConfig();
         $filesRead = FfexplorerPermissions::allows('files');
@@ -85,7 +92,7 @@ class FfexplorerViewExplorer extends HtmlView
                     '<input type="hidden" name="'.$csrfToken.'" value="1">',
                 '</form>',
             )),
-            'language' => $language,
+            'locale' => $language->getTag(),
             'db' => $config->get('db'),
         );
 

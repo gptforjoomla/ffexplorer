@@ -1,5 +1,5 @@
 <template>
-    <ul v-if="visible" ref="menu" class="e-context-menu" role="menu" aria-label="File actions"
+    <ul v-if="visible" ref="menu" class="e-context-menu" role="menu" :aria-label="$t('FILE_ACTIONS')"
         :style="{ left: x + 'px', top: y + 'px' }" @click="close" @keydown="onKeydown">
         <slot />
     </ul>

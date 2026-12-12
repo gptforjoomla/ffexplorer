@@ -1,37 +1,27 @@
 # FF Explorer
-## Download
-**[Link](https://github.com/trananhmanh89/ffexplorer/releases/)**
 
-## Demo
-![2020-03-15_232641](https://user-images.githubusercontent.com/20571336/76705745-c62bfd80-6714-11ea-978b-baad7327fe04.png)
+FF Explorer is a Joomla administrator component for managing files and browsing and editing MySQL or MariaDB tables.
 
-FF Explorer is file manager on joomla site. Features are supported:
-- edit file
-- new file
-- new folder
-- upload file
-- download file
-- change file permission
-- extract archived files: 'zip', 'tar', 'tgz', 'gz', 'gzip', 'tbz2', 'bz2', 'bzip2'
-- and more ...
+[Download from GitHub Releases](https://github.com/gptforjoomla/ffexplorer/releases) or build `ffexplorer.zip` from this repository. Install the ZIP under **System → Install → Extensions** in Joomla, then open **Components → FF Explorer**. Use the same installer to upgrade an existing installation. Version 1.0.15 was tested on Joomla 6.2.2.
 
-FF Explore now supports editing database
+## File Manager
 
-![2020-03-31_211851](https://user-images.githubusercontent.com/20571336/78037101-4c8f4300-7395-11ea-8bb8-48a69b4a9d90.png)
+- Browse, create, rename, delete, upload, download, preview and edit files. Use **Ctrl+S** or **Cmd+S** to save an open file.
+- Read or change file permissions, compress files and folders to ZIP, and extract supported archives.
+- A Super User can set **Root folder path** under **FF Explorer → Options → File Manager**. Enter a local absolute path or a path relative to Joomla. Use `..` for the parent folder or leave the field blank for the Joomla root. File access is scoped to the selected root.
 
+## Database
 
-## Guide
-**TO SAVE FILE: hit Ctrl + S (or Cmd + S on Mac)**
+Search tables with the configured Joomla database prefix, filter records and navigate result pages. Double-click a cell to edit it. Inserts require a writable table. Updates and deletes require a primary key.
 
-**To edit a column: double click on it**
+File and database changes require a Joomla Super User. To grant read-only access, enable component access and the relevant **Read site files** or **Read database tables** permission in the component options.
 
-File and database changes require a Joomla Super User. To grant read-only access, enable component access and the relevant read permission in FF Explorer Options. Record edits and deletions require a primary key.
+## Administrator language
 
-A Super User can set **Root folder path** in the **File Manager** tab of FF Explorer Options. Enter a path relative to Joomla, such as `images/uploads` or `..` for the parent folder, or enter an absolute local path. Leave the setting empty to use the Joomla root. File Manager permissions apply to the selected folder and its descendants.
+FF Explorer includes English (`en-GB`) and Persian (`fa-IR`) translations. Install the [Persian language pack for Joomla](https://downloads.joomla.org/cms/joomla6-persian-farsi) and select Persian as the administrator language to see the translated menus, settings and interface. The File Manager and Database workspaces use left-to-right layout with either language.
 
 ## Build the installation package
 
 Run `npm ci` and `npm run build` in `administrator/components/com_ffexplorer/assets/explorer`. Then run `php build/build.php` from the repository root with the PHP ZIP extension enabled. The installer is written to `build/ffexplorer.zip`.
 
-## Like my work?
-[![ko-fi](https://www.ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/I3I71FSC5)
+The component is released under the [MIT license](LICENSE).

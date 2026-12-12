@@ -107,7 +107,7 @@ export default {
             const isLocked = lockedFiles.indexOf(this.item.path) > -1;
 
             if (isLocked) {
-                alert('File is locked for opening or saving. Please try again later.');
+                alert(this.$t('FILE_BUSY'));
                 return;
             }
 
@@ -146,7 +146,7 @@ export default {
                 })
                 .catch(error => {
                     this.isOpen = false;
-                    alert('Could not load the folder.');
+                    alert(this.$t('FOLDER_LOAD_FAILED'));
                     console.log(error);
                 })
                 .finally(() => {

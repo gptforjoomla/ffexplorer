@@ -56,12 +56,12 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
             'inode/x-empty',
         );
         if ($mime === false || (strpos($mime, 'text/') !== 0 && !in_array($mime, $textFormats, true))) {
-            throw new FfexplorerRequestException('Could not open this file as text.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_FILE_NOT_TEXT');
         }
 
         $content = file_get_contents($file);
         if ($content === false || !preg_match('//u', $content)) {
-            throw new FfexplorerRequestException('Could not read the file as UTF-8. Download it to keep its original bytes.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_FILE_NOT_UTF8');
         }
 
         $this->response('content', $content);
@@ -87,7 +87,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
         $mime = (new finfo(FILEINFO_MIME_TYPE))->file($path);
 
         if (!in_array($mime, array('image/jpeg', 'image/png', 'image/gif', 'image/bmp', 'image/webp'), true)) {
-            throw new FfexplorerRequestException('This file cannot be previewed as an image.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_IMAGE_PREVIEW');
         }
 
         $this->streamFile($path, $mime, 'inline');
@@ -97,7 +97,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
     {
         $handle = fopen($path, 'rb');
         if ($handle === false) {
-            throw new FfexplorerRequestException('Could not read the file.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_FILE_READ');
         }
 
         if (ob_get_level() > 0) {
@@ -128,7 +128,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
         $mode = $this->input->getString('mode', '');
 
         if (!preg_match('/^[0-7]{3}$/D', $mode) || !chmod($path, octdec($mode))) {
-            throw new FfexplorerRequestException('Could not set the permissions on this item.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_PERMISSION_WRITE');
         }
 
         $this->response('success', true);
@@ -142,7 +142,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
         $content = $this->input->get('content', '', 'raw');
 
         if (!is_string($content) || !File::write($file, $content)) {
-            throw new FfexplorerRequestException('Could not write the file.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_FILE_WRITE');
         }
 
         $this->response('success', true);
@@ -155,12 +155,12 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
         $file = $paths->child($parent, $this->input->getString('name', ''));
 
         if (file_exists($file)) {
-            throw new FfexplorerRequestException('An item with that name already exists.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_NAME_EXISTS');
         }
 
         $handle = fopen($file, 'xb');
         if ($handle === false) {
-            throw new FfexplorerRequestException('Could not create the file.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_FILE_CREATE');
         }
 
         fclose($handle);
@@ -174,7 +174,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
         $folder = $paths->child($parent, $this->input->getString('name', ''));
 
         if (file_exists($folder) || !mkdir($folder)) {
-            throw new FfexplorerRequestException('Could not create the folder. Check that the name is available.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_FOLDER_CREATE');
         }
 
         $this->response('success', true);
@@ -204,7 +204,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
         $newPath = $paths->child(dirname($oldPath), $name);
 
         if (file_exists($newPath) || !rename($oldPath, $newPath)) {
-            throw new FfexplorerRequestException('Could not rename the item. Check that the name is available.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ITEM_RENAME');
         }
 
         if (is_callable(array(File::class, 'invalidateFileCache'))) {
@@ -221,7 +221,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
         $this->requireFile($path);
 
         if (!File::delete($path)) {
-            throw new FfexplorerRequestException('Could not delete the file.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_FILE_DELETE');
         }
 
         $this->response('success', true);
@@ -238,12 +238,12 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
         foreach (array_reverse($entries) as $entry) {
             $entry = $paths->existing($paths->relative($entry));
             if (!(is_dir($entry) ? rmdir($entry) : File::delete($entry))) {
-                throw new FfexplorerRequestException('Could not delete a folder entry.');
+                throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_FOLDER_ENTRY_DELETE');
             }
         }
 
         if (!rmdir($directory)) {
-            throw new FfexplorerRequestException('Could not delete the folder.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_FOLDER_DELETE');
         }
 
         $this->response('success', true);
@@ -257,23 +257,23 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
         $error = $file['error'] ?? UPLOAD_ERR_NO_FILE;
 
         if ($error === UPLOAD_ERR_INI_SIZE || $error === UPLOAD_ERR_FORM_SIZE) {
-            throw new FfexplorerRequestException('The uploaded file exceeds the configured size limit.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_UPLOAD_LIMIT');
         }
 
         if ($error !== UPLOAD_ERR_OK || !is_string($file['name'] ?? null) || !is_string($file['tmp_name'] ?? null)) {
-            throw new FfexplorerRequestException('Could not receive the uploaded file.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_UPLOAD_RECEIVE');
         }
 
         $target = $paths->child($parent, $file['name']);
         $reservation = @fopen($target, 'xb');
         if ($reservation === false) {
-            throw new FfexplorerRequestException('An item with that name already exists.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_NAME_EXISTS');
         }
 
         fclose($reservation);
         try {
             if (!File::upload($file['tmp_name'], $target, false, true)) {
-                throw new FfexplorerRequestException('Could not move the uploaded file.');
+                throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_UPLOAD_MOVE');
             }
         } catch (Throwable $error) {
             unlink($target);
@@ -296,7 +296,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
                 $content = file_get_contents($entry);
 
                 if ($content === false) {
-                    throw new FfexplorerRequestException('Could not read a file for compression.');
+                    throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_COMPRESS_READ');
                 }
 
                 $itemName = substr($entry, strlen(rtrim($directory, DIRECTORY_SEPARATOR)) + 1);
@@ -320,7 +320,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
             fclose($reservation);
             try {
                 if (!(new Zip())->create($target, $items)) {
-                    throw new FfexplorerRequestException('Could not create the archive.');
+                    throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ARCHIVE_CREATE');
                 }
             } catch (Throwable $error) {
                 unlink($target);
@@ -331,7 +331,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
             return;
         }
 
-        throw new FfexplorerRequestException('Could not reserve a name for the archive.');
+        throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ARCHIVE_NAME');
     }
 
     public function extract()
@@ -343,7 +343,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
 
         $workspace = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'ffexplorer-' . bin2hex(random_bytes(16));
         if (!mkdir($workspace, 0700)) {
-            throw new FfexplorerRequestException('Could not create a temporary extraction directory.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_EXTRACT_TEMP_DIR');
         }
 
         $created = array();
@@ -351,7 +351,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
             // Keep the unpacker away from existing paths and links in the destination.
             $staging = $workspace . DIRECTORY_SEPARATOR . 'contents';
             if (!mkdir($staging, 0700) || !(new Archive(array('tmp_path' => $workspace)))->extract($source, $staging)) {
-                throw new FfexplorerRequestException('Could not extract the archive.');
+                throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ARCHIVE_EXTRACT');
             }
 
             $stagedPaths = new FfexplorerPaths($staging);
@@ -361,7 +361,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
             foreach ($stagedPaths->tree($staging) as $entry) {
                 $destination = $paths->child($destinations[dirname($entry)], basename($entry));
                 if (file_exists($destination) && (!is_dir($entry) || !is_dir($destination))) {
-                    throw new FfexplorerRequestException('An archive entry conflicts with an existing item.');
+                    throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_EXTRACT_CONFLICT');
                 }
 
                 $destinations[$entry] = $destination;
@@ -372,7 +372,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
                 if (is_dir($entry)) {
                     if (!is_dir($destination)) {
                         if (!mkdir($destination)) {
-                            throw new FfexplorerRequestException('Could not create a directory for the extracted files.');
+                            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_EXTRACT_DIRECTORY');
                         }
                         $created[$destination] = true;
                     }
@@ -381,7 +381,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
 
                 $output = @fopen($destination, 'xb');
                 if ($output === false) {
-                    throw new FfexplorerRequestException('Could not create an extracted file.');
+                    throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_EXTRACT_CREATE');
                 }
                 $created[$destination] = false;
 
@@ -394,7 +394,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
                 fclose($output);
 
                 if ($copied === false || $copied !== filesize($entry)) {
-                    throw new FfexplorerRequestException('Could not copy an extracted file.');
+                    throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_EXTRACT_COPY');
                 }
             }
         } catch (Throwable $error) {
@@ -416,7 +416,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
         $identifier = $paths->identifier(Factory::getConfig()->get('secret'));
 
         if (!hash_equals($identifier, $this->input->getString('fileRoot', ''))) {
-            throw new FfexplorerRequestException('The File Manager root changed. Reload the page before continuing.', 409);
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ROOT_CHANGED', 409);
         }
 
         return $paths;
@@ -426,7 +426,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
     {
         $relative = $this->input->getString($field, '');
         if ($relative === '') {
-            throw new FfexplorerRequestException('A destination folder is required.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_DESTINATION_REQUIRED');
         }
 
         $path = $paths->existing($relative, true);
@@ -438,14 +438,14 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
     private function requireFile($path)
     {
         if (!is_file($path)) {
-            throw new FfexplorerRequestException('File does not exist.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_FILE_NOT_FOUND');
         }
     }
 
     private function requireDirectory($path)
     {
         if (!is_dir($path)) {
-            throw new FfexplorerRequestException('Folder does not exist.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_FOLDER_NOT_FOUND');
         }
     }
 }

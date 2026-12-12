@@ -11,51 +11,51 @@
         </div>
         <EContextMenu ref="menu">
             <li role="none" class="menu-divider" v-if="canWrite && !isRoot">
-                <button type="button" role="menuitem" @click="compress">Compress to Zip</button>
+                <button type="button" role="menuitem" @click="compress">{{ $t('COMPRESS') }}</button>
             </li>
             <li role="none" class="menu-divider" v-if="canWrite && isArchive">
-                <button type="button" role="menuitem" @click="extract">Extract to ...</button>
+                <button type="button" role="menuitem" @click="extract">{{ $t('EXTRACT') }}</button>
             </li>
             <li role="none" v-if="canWrite && contextItem.type === 'folder'">
-                <button type="button" role="menuitem" @click="newFile">New File</button>
+                <button type="button" role="menuitem" @click="newFile">{{ $t('NEW_FILE') }}</button>
             </li>
             <li role="none" class="menu-divider" v-if="canWrite && contextItem.type === 'folder'">
-                <button type="button" role="menuitem" @click="newFolder">New Folder</button>
+                <button type="button" role="menuitem" @click="newFolder">{{ $t('NEW_FOLDER') }}</button>
             </li>
             <li role="none" v-if="canWrite && contextItem.type === 'folder' && !isRoot">
-                <button type="button" role="menuitem" @click="renameFolder">Rename Folder</button>
+                <button type="button" role="menuitem" @click="renameFolder">{{ $t('RENAME_FOLDER') }}</button>
             </li>
             <li role="none" class="menu-divider" v-if="canWrite && contextItem.type === 'folder' && !isRoot">
-                <button type="button" role="menuitem" @click="deleteFolder">Delete Folder</button>
+                <button type="button" role="menuitem" @click="deleteFolder">{{ $t('DELETE_FOLDER') }}</button>
             </li>
             <li role="none" v-if="contextItem.type === 'file'">
-                <button type="button" role="menuitem" @click="openFile">Open</button>
+                <button type="button" role="menuitem" @click="openFile">{{ $t('OPEN') }}</button>
             </li>
             <li role="none" class="menu-divider" v-if="contextItem.type === 'file'">
-                <button type="button" role="menuitem" @click="download">Download File</button>
+                <button type="button" role="menuitem" @click="download">{{ $t('DOWNLOAD') }}</button>
             </li>
             <li role="none" v-if="canWrite && contextItem.type === 'file'">
-                <button type="button" role="menuitem" @click="renameFile">Rename File</button>
+                <button type="button" role="menuitem" @click="renameFile">{{ $t('RENAME_FILE') }}</button>
             </li>
             <li role="none" class="menu-divider" v-if="canWrite && contextItem.type === 'file'">
-                <button type="button" role="menuitem" @click="deleteFile">Delete File</button>
+                <button type="button" role="menuitem" @click="deleteFile">{{ $t('DELETE_FILE') }}</button>
             </li>
             <li role="none" v-if="canWrite && contextItem.type === 'folder'">
-                <button type="button" role="menuitem" @click="uploadDialog = true">Upload Files</button>
+                <button type="button" role="menuitem" @click="uploadDialog = true">{{ $t('UPLOAD') }}</button>
             </li>
             <li role="none" class="menu-divider" v-if="contextItem.type === 'folder'">
-                <button type="button" role="menuitem" @click="refresh">Refresh</button>
+                <button type="button" role="menuitem" @click="refresh">{{ $t('REFRESH') }}</button>
             </li>
             <li role="none" v-if="!isRoot">
-                <button type="button" role="menuitem" @click="openPermissionDialog">Permission</button>
+                <button type="button" role="menuitem" @click="openPermissionDialog">{{ $t('PERMISSION') }}</button>
             </li>
             <li role="none" v-if="!isRoot">
-                <button type="button" role="menuitem" @click="copyPathToClipboard">Copy Relative Path</button>
+                <button type="button" role="menuitem" @click="copyPathToClipboard">{{ $t('COPY_PATH') }}</button>
             </li>
         </EContextMenu>
         <el-dialog 
-            title="Upload Files" 
-            :append-to-body="true"
+            :title="$t('UPLOAD')"
+            :append-to="$overlayTarget"
             :destroy-on-close="true"
             :show-close="false"
             :close-on-click-modal="false"
@@ -68,23 +68,23 @@
                 :on-success="onSuccessUpload"
                 :on-error="onUploadError"
                 :multiple="true">
-                <el-button size="small" type="primary">Click to upload</el-button>
+                <el-button size="small" type="primary">{{ $t('UPLOAD_ACTION') }}</el-button>
                 <template #tip>
-                    <div class="el-upload__tip">Files with a size less than {{maxFileSizeUpload}}B</div>
+                    <div class="el-upload__tip">{{ $t('UPLOAD_LIMIT', maxFileSizeUpload + 'B') }}</div>
                 </template>
             </el-upload>
             <template #footer>
                 <el-button 
                     size="small"
                     :loading="uploadDialogBusy"
-                    @click="onCloseUploadDialog">Close</el-button>
+                    @click="onCloseUploadDialog">{{ $t('CLOSE') }}</el-button>
             </template>
         </el-dialog>
         <el-dialog 
             class="permission-dialog"
-            title="Permission" 
+            :title="$t('PERMISSION')"
             width="400px"
-            :append-to-body="true"
+            :append-to="$overlayTarget"
             :destroy-on-close="true"
             :show-close="false"
             :close-on-click-modal="false"
@@ -95,30 +95,30 @@
                     <tbody>
                     <tr>
                         <td></td>
-                        <td>User</td>
-                        <td>Group</td>
-                        <td>World</td>
+                        <td>{{ $t('USER') }}</td>
+                        <td>{{ $t('GROUP') }}</td>
+                        <td>{{ $t('WORLD') }}</td>
                     </tr>
                     <tr>
-                        <td>Read</td>
+                        <td>{{ $t('READ') }}</td>
                         <td><input type="checkbox" v-model="chmod.userRead"></td>
                         <td><input type="checkbox" v-model="chmod.groupRead"></td>
                         <td><input type="checkbox" v-model="chmod.worldRead"></td>
                     </tr>
                     <tr>
-                        <td>Write</td>
+                        <td>{{ $t('WRITE') }}</td>
                         <td><input type="checkbox" v-model="chmod.userWrite"></td>
                         <td><input type="checkbox" v-model="chmod.groupWrite"></td>
                         <td><input type="checkbox" v-model="chmod.worldWrite"></td>
                     </tr>
                     <tr>
-                        <td>Execute</td>
+                        <td>{{ $t('EXECUTE') }}</td>
                         <td><input type="checkbox" v-model="chmod.userExecute"></td>
                         <td><input type="checkbox" v-model="chmod.groupExecute"></td>
                         <td><input type="checkbox" v-model="chmod.worldExecute"></td>
                     </tr>
                     <tr>
-                        <td>Permission</td>
+                        <td>{{ $t('PERMISSION') }}</td>
                         <td>{{permission.user}}</td>
                         <td>{{permission.group}}</td>
                         <td>{{permission.world}}</td>
@@ -130,19 +130,19 @@
                 <el-button 
                     size="small"
                     :disabled="permissionLoading"
-                    @click="closePermissionDialog">Close</el-button>
+                    @click="closePermissionDialog">{{ $t('CLOSE') }}</el-button>
                 <el-button 
                     v-if="canWrite"
                     size="small"
                     type="primary"
                     :disabled="permissionLoading"
-                    @click="savePermission">Save</el-button>
+                    @click="savePermission">{{ $t('SAVE') }}</el-button>
             </template>
         </el-dialog>
         <el-dialog 
             style="text-align: center;"
             :title="previewImage.name"
-            :append-to-body="true"
+            :append-to="$overlayTarget"
             @closed="clearPreviewImage"
             v-model="previewImageDialog">
             <img style="box-shadow: 0px 1px 3px 0px rgba(0,0,0,0.75);" 
@@ -224,7 +224,7 @@ export default {
             root.children = arrange(res);
         })
         .catch(error => {
-            alert('init root folder error');
+            alert(this.$t('ROOT_LOAD_FAILED'));
             console.log(error);
         });
 
@@ -322,7 +322,7 @@ export default {
 
                 if (!response.ok) {
                     const error = await response.json();
-                    throw new Error(error.error || 'Could not preview the image.');
+                    throw new Error(error.error || this.$t('PREVIEW_FAILED'));
                 }
 
                 const image = await response.blob();
@@ -351,12 +351,10 @@ export default {
             frags.pop();
             const path = (frags.length === 1 ? '\\' : '') + frags.join('\\');
 
-            this.$prompt('', 'Relative path to extract:', {
-                confirmButtonText: 'OK',
-                cancelButtonText: 'Cancel',
+            this.$prompt('', this.$t('EXTRACT_PATH'), {
                 inputPattern: /^[^,:\*\?"<>|]+$/,
                 inputValue: path,
-                inputErrorMessage: 'Path should not contain ^ , : * ? " < > |',
+                inputErrorMessage: this.$t('INVALID_DESTINATION'),
                 showClose: false,
                 closeOnClickModal: false,
                 closeOnPressEscape: false,
@@ -389,7 +387,7 @@ export default {
                             done();
                         })
                         .catch(error => {
-                            alert('extract error');
+                            alert(this.$t('EXTRACT_FAILED'));
                         })
                         .finally(() => {
                             instance.showCancelButton = true;
@@ -402,7 +400,7 @@ export default {
             }).then(({ value }) => {
                 this.$message({
                     type: 'success',
-                    message: 'Extract done.',
+                    message: this.$t('EXTRACT_DONE'),
                 });
             }).catch(() => {});;
         },
@@ -421,7 +419,7 @@ export default {
         compress() {
             const loading = this.$loading({
                 lock: true,
-                text: 'Compressing',
+                text: this.$t('COMPRESSING'),
                 background: 'rgba(0, 0, 0, 0.7)',
                 customClass: 'compress-loading'
             });
@@ -442,7 +440,7 @@ export default {
                     this.refreshNode(parent).then(() => {
                         this.$message({
                             type: 'success',
-                            message: 'Compress successfully'
+                            message: this.$t('COMPRESS_DONE')
                         });
 
                         resolve();
@@ -450,7 +448,7 @@ export default {
                 });
             })
             .catch(error => {
-                alert('error');
+                alert(this.$t('COMPRESS_FAILED'));
             })
             .finally(() => {
                 loading.close();
@@ -478,12 +476,12 @@ export default {
 
                 this.$message({
                     type: 'success',
-                    message: 'Save permission successfully!',
+                    message: this.$t('PERMISSION_SAVED'),
                 });
             })
             .catch(error => {
                 console.log(error);
-                alert('save error');
+                alert(this.$t('PERMISSION_SAVE_FAILED'));
             })
             .finally(() => {
                 this.permissionLoading = false;
@@ -522,7 +520,7 @@ export default {
                 if (res.permission) {
                     const pieces = res.permission.split('');
                     if (pieces.length !== 9) {
-                        alert('permission error');
+                        alert(this.$t('PERMISSION_READ_FAILED'));
                     }
                     
                     pieces.forEach((val, i) => {
@@ -558,7 +556,7 @@ export default {
             })
             .catch(error => {
                 console.log(error);
-                alert('error');
+                alert(this.$t('PERMISSION_READ_FAILED'));
             })
             .finally(() => {
                 this.permissionLoading = false;
@@ -569,7 +567,7 @@ export default {
             navigator.clipboard.writeText(this.contextItem.path).then(() => {
                 this.$message({
                     type: 'success',
-                    message: 'Copied'
+                    message: this.$t('COPIED')
                 });
             })
         },
@@ -585,9 +583,9 @@ export default {
 
         onUploadError(error) {
             try {
-                alert(JSON.parse(error.message).error || 'Upload failed.');
+                alert(JSON.parse(error.message).error || this.$t('UPLOAD_FAILED'));
             } catch {
-                alert('Upload failed.');
+                alert(this.$t('UPLOAD_FAILED'));
             }
         },
 
@@ -616,7 +614,7 @@ export default {
         refresh() {
             const loading = this.$loading({
                 lock: true,
-                text: 'Refreshing',
+                text: this.$t('REFRESHING'),
                 background: 'rgba(0, 0, 0, 0.7)',
                 customClass: 'compress-loading'
             });
@@ -624,7 +622,7 @@ export default {
             this.refreshNode(this.contextItem)
             .catch(error => {
                 console.log(error);
-                alert('refresh error');
+                alert(this.$t('REFRESH_FAILED'));
             })
             .finally(() => {
                 setTimeout(() => {
@@ -672,11 +670,9 @@ export default {
         },
 
         newFile() {
-            this.$prompt('', 'New File', {
-                confirmButtonText: 'OK',
-                cancelButtonText: 'Cancel',
+            this.$prompt('', this.$t('NEW_FILE'), {
                 inputPattern: /^[^,\\\/:\*\?"<>|]+$/,
-                inputErrorMessage: 'File name should not contain ^ , \\ / : * ? " < > |',
+                inputErrorMessage: this.$t('INVALID_NAME'),
                 showClose: false,
                 closeOnClickModal: false,
                 closeOnPressEscape: false,
@@ -693,17 +689,15 @@ export default {
             }).then(({ value }) => {
                 this.$message({
                     type: 'success',
-                    message: 'New file has been created: ' + value
+                    message: this.$t('FILE_CREATED', value)
                 });
             }).catch(() => {});
         },
 
         newFolder() {
-            this.$prompt('', 'New Folder', {
-                confirmButtonText: 'OK',
-                cancelButtonText: 'Cancel',
+            this.$prompt('', this.$t('NEW_FOLDER'), {
                 inputPattern: /^[^,\\\/:\*\?"<>|]+$/,
-                inputErrorMessage: 'Folder name should not contain ^ , \\ / : * ? " < > |',
+                inputErrorMessage: this.$t('INVALID_NAME'),
                 showClose: false,
                 closeOnClickModal: false,
                 closeOnPressEscape: false,
@@ -720,23 +714,21 @@ export default {
             }).then(({ value }) => {
                 this.$message({
                     type: 'success',
-                    message: 'New Folder has been created: ' + value
+                    message: this.$t('FOLDER_CREATED', value)
                 });
             }).catch(() => {});
         },
 
         renameFolder() {
             if (this.isLockedFolder(this.contextItem.path)) {
-                alert('Folder is locked. Having some files are opening or saving. Please wait till process done then try again.');
+                alert(this.$t('FOLDER_BUSY'));
                 return;
             }
 
-            this.$prompt('Rename folder "'+this.contextItem.name+'"', 'Rename Folder', {
-                confirmButtonText: 'OK',
-                cancelButtonText: 'Cancel',
+            this.$prompt(this.$t('RENAME_FOLDER_PROMPT', this.contextItem.name), this.$t('RENAME_FOLDER'), {
                 inputValue: this.contextItem.name,
                 inputPattern: /^[^,\\\/:\*\?"<>|]+$/,
-                inputErrorMessage: 'Folder name should not contain ^ , \\ / : * ? " < > |',
+                inputErrorMessage: this.$t('INVALID_NAME'),
                 showClose: false,
                 closeOnClickModal: false,
                 closeOnPressEscape: false,
@@ -753,20 +745,18 @@ export default {
             }).then(({ value }) => {
                 this.$message({
                     type: 'success',
-                    message: 'Your folder name has been change to ' + value
+                    message: this.$t('FOLDER_RENAMED', value)
                 });
             }).catch(() => {});
         },
 
         deleteFolder() {
             if (this.isLockedFolder(this.contextItem.path)) {
-                alert('Folder is locked. Having some files are opening or saving. Please wait till process done then try again.');
+                alert(this.$t('FOLDER_BUSY'));
                 return;
             }
 
-            this.$confirm('This will permanently delete this folder and its files. Continue?', 'Delete folder "' + this.contextItem.name + '"', {
-                confirmButtonText: 'OK',
-                cancelButtonText: 'Cancel',
+            this.$confirm(this.$t('CONFIRM_FOLDER_DELETE'), this.$t('DELETE_FOLDER_PROMPT', this.contextItem.name), {
                 showClose: false,
                 closeOnClickModal: false,
                 closeOnPressEscape: false,
@@ -783,14 +773,14 @@ export default {
             }).then(() => {
                 this.$message({
                     type: 'success',
-                    message: 'Folder is deleted'
+                    message: this.$t('FOLDER_DELETED')
                 });
             }).catch(() => {});
         },
 
         openFile() {
             if (this.isLockedFile(this.contextItem.path)) {
-                alert('File is locked for opening or saving. Please try again later.');
+                alert(this.$t('FILE_BUSY'));
                 return;
             }
 
@@ -802,16 +792,14 @@ export default {
 
         renameFile() {
             if (this.isLockedFile(this.contextItem.path)) {
-                alert('File is locked for opening or saving. Please try again later.');
+                alert(this.$t('FILE_BUSY'));
                 return;
             }
 
-            this.$prompt('Rename file "'+this.contextItem.name+'"', 'Rename File', {
-                confirmButtonText: 'OK',
-                cancelButtonText: 'Cancel',
+            this.$prompt(this.$t('RENAME_FILE_PROMPT', this.contextItem.name), this.$t('RENAME_FILE'), {
                 inputValue: this.contextItem.name,
                 inputPattern: /^[^,\\\/:\*\?"<>|]+$/,
-                inputErrorMessage: 'File name should not contain ^ , \\ / : * ? " < > |',
+                inputErrorMessage: this.$t('INVALID_NAME'),
                 showClose: false,
                 closeOnClickModal: false,
                 closeOnPressEscape: false,
@@ -828,20 +816,18 @@ export default {
             }).then(({ value }) => {
                 this.$message({
                     type: 'success',
-                    message: 'Success'
+                    message: this.$t('FILE_RENAMED', value)
                 });
             }).catch(() => {});
         },
 
         deleteFile() {
             if (this.isLockedFile(this.contextItem.path)) {
-                alert('File is locked for opening or saving. Please try again later.');
+                alert(this.$t('FILE_BUSY'));
                 return;
             }
 
-            this.$confirm('This will permanently delete this file. Continue?', 'Delete file "'+this.contextItem.name+'"', {
-                confirmButtonText: 'OK',
-                cancelButtonText: 'Cancel',
+            this.$confirm(this.$t('CONFIRM_FILE_DELETE'), this.$t('DELETE_FILE_PROMPT', this.contextItem.name), {
                 showClose: false,
                 closeOnClickModal: false,
                 closeOnPressEscape: false,
@@ -858,7 +844,7 @@ export default {
             }).then(({ value }) => {
                 this.$message({
                     type: 'success',
-                    message: 'File is deleted'
+                    message: this.$t('FILE_DELETED')
                 });
             }).catch(() => {});
         },
@@ -882,7 +868,7 @@ export default {
                 }
             })
             .catch(error => {
-                alert('create new error');
+                alert(this.$t('CREATE_FAILED'));
             });
         },
 
@@ -913,7 +899,7 @@ export default {
                 }
             })
             .catch(error => {
-                alert('rename error');
+                alert(this.$t('RENAME_FAILED'));
             });
         },
 
@@ -945,7 +931,7 @@ export default {
                 }
             })
             .catch(error => {
-                alert('delete error.');
+                alert(this.$t('DELETE_FAILED'));
             });
         },
 
@@ -1038,6 +1024,8 @@ export default {
 }
 
 .el-loading-mask.compress-loading {
+    direction: ltr;
+
     .el-loading-text {
         color: #ccc;
     }

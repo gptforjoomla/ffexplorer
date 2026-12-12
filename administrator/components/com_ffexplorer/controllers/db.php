@@ -91,7 +91,7 @@ class FfexplorerControllerDb extends FfexplorerTaskController
 
         $db->setQuery($query)->execute();
         if ((int) $db->getAffectedRows() !== 1) {
-            throw new FfexplorerRequestException('The selected record no longer exists.', 409);
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_RECORD_NOT_FOUND', 409);
         }
 
         $this->response('success', true);
@@ -105,7 +105,7 @@ class FfexplorerControllerDb extends FfexplorerTaskController
         $value = $this->input->get('value', '', 'raw');
 
         if (!isset($table['columns'][$column]) || !is_string($value)) {
-            throw new FfexplorerRequestException('Invalid column or value.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_INVALID_COLUMN_VALUE');
         }
 
         $query = $db->getQuery(true)
@@ -115,7 +115,7 @@ class FfexplorerControllerDb extends FfexplorerTaskController
 
         $db->setQuery($query)->execute();
         if ((int) $db->getAffectedRows() !== 1) {
-            throw new FfexplorerRequestException('The record no longer exists or the value did not change.', 409);
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_RECORD_NOT_CHANGED', 409);
         }
 
         $this->response('success', true);
@@ -129,7 +129,7 @@ class FfexplorerControllerDb extends FfexplorerTaskController
         $data = is_string($input) ? json_decode($input) : null;
 
         if (!$table['isBaseTable'] || !is_array($data) || !$data) {
-            throw new FfexplorerRequestException('A writable table and record fields are required.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_WRITABLE_TABLE_REQUIRED');
         }
 
         $values = array();
@@ -138,7 +138,7 @@ class FfexplorerControllerDb extends FfexplorerTaskController
             $value = $field->value ?? null;
 
             if (!is_string($name) || !isset($table['columns'][$name]) || isset($values[$name]) || !is_string($value)) {
-                throw new FfexplorerRequestException('Invalid or duplicate record field.');
+                throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_INVALID_RECORD_FIELD');
             }
 
             $values[$name] = $db->quote($value);
@@ -158,7 +158,7 @@ class FfexplorerControllerDb extends FfexplorerTaskController
         $db = Factory::getDbo();
 
         if ($db->getServerType() !== 'mysql') {
-            throw new FfexplorerRequestException('The database explorer requires MySQL or MariaDB.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_DATABASE_DRIVER');
         }
 
         return $db;
@@ -170,7 +170,7 @@ class FfexplorerControllerDb extends FfexplorerTaskController
         $prefix = $config->get('dbprefix');
 
         if ($name === '' || strpos($name, $prefix) !== 0) {
-            throw new FfexplorerRequestException('Table is outside the Joomla table prefix.', 403);
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_TABLE_PREFIX', 403);
         }
 
         $schema = $db->quote($config->get('db'));
@@ -179,7 +179,7 @@ class FfexplorerControllerDb extends FfexplorerTaskController
             WHERE TABLE_SCHEMA = $schema AND BINARY TABLE_NAME = $quotedName")->loadResult();
 
         if (!$tableType) {
-            throw new FfexplorerRequestException('Table does not exist.', 404);
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_TABLE_NOT_FOUND', 404);
         }
 
         $columns = $db->setQuery("SELECT COLUMN_NAME AS name, COLUMN_KEY AS " . $db->quoteName('key') . ",
@@ -209,12 +209,12 @@ class FfexplorerControllerDb extends FfexplorerTaskController
         $values = is_string($raw) ? explode(',', $raw) : array();
 
         if (!$table['key'] || count($values) !== count($table['key'])) {
-            throw new FfexplorerRequestException('A complete primary key is required to modify one record.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_PRIMARY_KEY_REQUIRED');
         }
 
         foreach ($table['key'] as $index => $name) {
             if (!preg_match('/^(?:[0-9A-F]{2})*$/D', $values[$index])) {
-                throw new FfexplorerRequestException('Invalid record key.');
+                throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_INVALID_RECORD_KEY');
             }
 
             $column = $this->columnName($name);
@@ -246,7 +246,7 @@ class FfexplorerControllerDb extends FfexplorerTaskController
         $value = $this->input->get('filterValue', '', 'raw');
         $method = $this->input->getString('filterMethod', 'equal');
         if (!isset($columns[$name]) || !is_string($value)) {
-            throw new FfexplorerRequestException('Invalid filter column or value.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_INVALID_FILTER');
         }
 
         $column = $this->columnName($name);
@@ -264,7 +264,7 @@ class FfexplorerControllerDb extends FfexplorerTaskController
                 $query->where("$column LIKE " . $db->quote('%' . $value));
                 break;
             default:
-                throw new FfexplorerRequestException('Invalid filter method.');
+                throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_INVALID_FILTER_METHOD');
         }
     }
 

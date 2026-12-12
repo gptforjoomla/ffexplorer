@@ -1,7 +1,7 @@
 <?php
 
 $component = dirname(__DIR__) . '/administrator/components/com_ffexplorer';
-$language = dirname(__DIR__) . '/administrator/language/en-GB';
+$language = dirname(__DIR__) . '/administrator/language';
 $target = __DIR__ . '/ffexplorer.zip';
 $temporary = tempnam(__DIR__, 'ffexplorer-');
 
@@ -18,13 +18,23 @@ try {
 
     $files = array(
         'ffexplorer.xml' => "$component/ffexplorer.xml",
+        'script.php' => "$component/script.php",
         'admin/ffexplorer.php' => "$component/ffexplorer.php",
         'admin/controller.php' => "$component/controller.php",
         'admin/access.xml' => "$component/access.xml",
         'admin/config.xml' => "$component/config.xml",
-        'admin/language/en-GB.com_ffexplorer.ini' => "$language/en-GB.com_ffexplorer.ini",
-        'admin/language/en-GB.com_ffexplorer.sys.ini' => "$language/en-GB.com_ffexplorer.sys.ini",
+        'admin/LICENSE' => dirname(__DIR__) . '/LICENSE',
     );
+
+    $manifest = simplexml_load_file($files['ffexplorer.xml']);
+    if ($manifest === false) {
+        throw new RuntimeException('Could not read the component manifest.');
+    }
+
+    foreach ($manifest->administration->languages->language as $file) {
+        $relative = (string) $file;
+        $files["admin/language/$relative"] = "$language/$relative";
+    }
 
     foreach (array('controllers', 'helpers', 'views', 'assets/explorer/dist') as $directory) {
         $iterator = new RecursiveIteratorIterator(

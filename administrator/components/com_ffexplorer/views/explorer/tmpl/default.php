@@ -11,4 +11,4 @@
 defined('_JEXEC') or die('Restricted access');
 ?>
 
-<div id="explorer-app"></div>
+<div id="explorer-app" dir="ltr"></div>

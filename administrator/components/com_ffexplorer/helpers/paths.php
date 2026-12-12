@@ -15,7 +15,7 @@ final class FfexplorerPaths
         $this->root = realpath($root);
 
         if ($this->root === false) {
-            throw new FfexplorerRequestException('The file manager root is unavailable.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ROOT_UNAVAILABLE');
         }
     }
 
@@ -27,7 +27,7 @@ final class FfexplorerPaths
     public static function fromSetting($setting)
     {
         if (!is_string($setting)) {
-            throw new FfexplorerRequestException('Invalid File Manager root.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_INVALID_ROOT');
         }
 
         $site = new self(JPATH_ROOT);
@@ -38,7 +38,7 @@ final class FfexplorerPaths
         }
 
         if (substr($setting, 0, 2) === '//') {
-            throw new FfexplorerRequestException('Select a folder on the local filesystem.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ROOT_LOCAL');
         }
 
         $windows = DIRECTORY_SEPARATOR === '\\';
@@ -54,7 +54,7 @@ final class FfexplorerPaths
 
             if ($part === '..') {
                 if (!$parts) {
-                    throw new FfexplorerRequestException('The root folder is outside the filesystem.');
+                    throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ROOT_OUTSIDE');
                 }
                 array_pop($parts);
                 continue;
@@ -68,11 +68,11 @@ final class FfexplorerPaths
         $scope = new self($root);
 
         if (!is_dir($scope->root)) {
-            throw new FfexplorerRequestException('The File Manager root must be a folder.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ROOT_NOT_FOLDER');
         }
 
         if (is_link($root) || !$scope->samePath($root, $scope->root)) {
-            throw new FfexplorerRequestException('Select the actual folder rather than a linked path.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ROOT_LINK');
         }
 
         return $scope;
@@ -93,7 +93,7 @@ final class FfexplorerPaths
         $relativePath = str_replace('\\', '/', $relativePath);
 
         if (substr($relativePath, 0, 2) === '//') {
-            throw new FfexplorerRequestException('Invalid root-relative path.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_INVALID_PATH');
         }
 
         $relativePath = trim($relativePath, '/');
@@ -103,7 +103,7 @@ final class FfexplorerPaths
                 return $this->root;
             }
 
-            throw new FfexplorerRequestException('This operation requires a path below the File Manager root.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_PATH_BELOW_ROOT');
         }
 
         $path = $this->root;
@@ -111,7 +111,7 @@ final class FfexplorerPaths
             $path = $this->child($path, $name);
 
             if (!file_exists($path)) {
-                throw new FfexplorerRequestException('Path does not exist.');
+                throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_PATH_NOT_FOUND');
             }
         }
 
@@ -127,11 +127,11 @@ final class FfexplorerPaths
         $resolved = realpath($path);
 
         if (is_link($path) || ($resolved !== false && !$this->samePath($path, $resolved))) {
-            throw new FfexplorerRequestException('Linked paths are outside the file manager scope.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_LINKED_PATH');
         }
 
         if (is_file($path) && (stat($path)['nlink'] ?? 0) > 1) {
-            throw new FfexplorerRequestException('Files with multiple hard links are outside the file manager scope.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_HARD_LINK');
         }
 
         return $path;
@@ -149,7 +149,7 @@ final class FfexplorerPaths
                 $path = $this->child($directory, $entry->getFilename());
 
                 if (!is_file($path) && !is_dir($path)) {
-                    throw new FfexplorerRequestException('Unsupported filesystem entry.');
+                    throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_UNSUPPORTED_ENTRY');
                 }
 
                 yield $path;
@@ -176,13 +176,13 @@ final class FfexplorerPaths
     {
         if ($name === '' || $name === '.' || $name === '..' || strpbrk($name, "/\\:") !== false
             || preg_match('/[\x00-\x1F\x7F]/', $name)) {
-            throw new FfexplorerRequestException('Invalid file or folder name.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_INVALID_NAME');
         }
 
         if (DIRECTORY_SEPARATOR === '\\' && (rtrim($name, ' .') !== $name
             || preg_match('/^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)/iu', $name)
             || strpbrk($name, '<>"|?*') !== false)) {
-            throw new FfexplorerRequestException('Invalid file or folder name.');
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_INVALID_NAME');
         }
     }
 

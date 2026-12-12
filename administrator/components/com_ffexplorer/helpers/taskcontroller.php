@@ -1,5 +1,6 @@
 <?php
 
+use Joomla\CMS\Language\Text;
 use Joomla\CMS\Log\Log;
 use Joomla\CMS\MVC\Controller\BaseController;
 
@@ -15,22 +16,22 @@ abstract class FfexplorerTaskController extends BaseController
         try {
             return parent::execute($task);
         } catch (FfexplorerRequestException $error) {
-            $this->response('error', $error->getMessage(), $error->getCode());
+            $this->response('error', Text::_($error->getMessage()), $error->getCode());
         } catch (Throwable $error) {
             Log::addLogger(array('text_file' => 'com_ffexplorer.errors.php'), Log::ERROR, array('com_ffexplorer'));
             Log::add($error->getMessage(), Log::ERROR, 'com_ffexplorer');
-            $this->response('error', 'The operation failed. Check the Joomla log.', 500);
+            $this->response('error', Text::_('COM_FFEXPLORER_ERROR_OPERATION_FAILED'), 500);
         }
     }
 
     protected function authorize($area, $write = false)
     {
         if (!FfexplorerPermissions::allows($area, $write)) {
-            throw new FfexplorerRequestException('You are not allowed to perform this operation.', 403);
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_NOT_ALLOWED', 403);
         }
 
         if ($this->input->getMethod() !== 'POST' || !parent::checkToken('post', false)) {
-            throw new FfexplorerRequestException('Invalid request token.', 403);
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_INVALID_TOKEN', 403);
         }
     }
 
@@ -44,7 +45,7 @@ abstract class FfexplorerTaskController extends BaseController
         $json = json_encode($data, JSON_INVALID_UTF8_SUBSTITUTE);
 
         if ($json === false) {
-            $json = '{"error":"Could not encode the operation result."}';
+            $json = json_encode(array('error' => Text::_('COM_FFEXPLORER_ERROR_JSON_ENCODE')), JSON_INVALID_UTF8_SUBSTITUTE);
             $status = 500;
         }
 

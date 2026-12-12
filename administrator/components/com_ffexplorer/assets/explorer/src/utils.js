@@ -21,7 +21,12 @@ export const arrange = function(items) {
     return items;
 }
 
-export const translate = function(text) {
-    const {language} = FF_EXPLORER_DATA;
-    return language[text] || text;
+export function translate(key, value) {
+    const text = Joomla.Text._('COM_FFEXPLORER_UI_' + key);
+    if (value === undefined) {
+        return text;
+    }
+
+    const isolatedValue = FF_EXPLORER_DATA.locale === 'fa-IR' ? '\u2068' + value + '\u2069' : value;
+    return text.replace('%s', () => isolatedValue);
 }

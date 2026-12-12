@@ -5,6 +5,8 @@
         <field
             name="root_folder"
             type="text"
+            layout="ltrtext"
+            layoutIncludePath="administrator/components/com_ffexplorer/helpers/layouts"
             default=""
             label="COM_FFEXPLORER_ROOT_FOLDER"
             description="COM_FFEXPLORER_ROOT_FOLDER_DESC"

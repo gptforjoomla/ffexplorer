@@ -9,35 +9,35 @@
                         v-if="databaseWrite"
                         :disabled="!canInsert || loading || saving"
                         type="success"
-                        @click="openDialogInsert">Insert</el-button>
+                        @click="openDialogInsert">{{ $t('INSERT') }}</el-button>
                     <el-button 
                         size="small" 
                         v-if="databaseWrite"
                         :disabled="!canModifySelection || saving"
                         type="danger"
-                        @click="openDialogDelete">Delete</el-button>
+                        @click="openDialogDelete">{{ $t('DELETE') }}</el-button>
                 </div>
                 <div class="header-toolbar-col filter-bar">
                     <div class="filter-col" style="margin-right: 5px; display: flex;">
                         <!-- Atum hides tooltip poppers without the show class. -->
-                        <el-select size="small" clearable v-model="filterCol" popper-class="show">
+                        <el-select size="small" clearable v-model="filterCol" popper-class="show" :append-to="$overlayTarget">
                             <el-option 
                                 v-for="col in filterColumns" 
                                 :key="col"
                                 :value="col"
                                 :label="col" />
                         </el-select>
-                        <el-select size="small" v-model="filterMethod" popper-class="show">
+                        <el-select size="small" v-model="filterMethod" popper-class="show" :append-to="$overlayTarget">
                             <el-option :key="'equal'" :value="'equal'"  :label="'='"></el-option>
-                            <el-option :key="'like_both'" :value="'like_both'" :label="'like %...%'"></el-option>
-                            <el-option :key="'like_start'" :value="'like_start'" :label="'like ...%'"></el-option>
-                            <el-option :key="'like_end'" :value="'like_end'" :label="'like %...'"></el-option>
+                            <el-option :key="'like_both'" :value="'like_both'" :label="$t('LIKE_BOTH')"></el-option>
+                            <el-option :key="'like_start'" :value="'like_start'" :label="$t('LIKE_START')"></el-option>
+                            <el-option :key="'like_end'" :value="'like_end'" :label="$t('LIKE_END')"></el-option>
                         </el-select>
-                        <el-input size="small" placeholder="value of column" v-model="filterValue" />
+                        <el-input size="small" :placeholder="$t('FILTER_VALUE')" v-model="filterValue" />
                     </div>
                     <div class="filter-col">
-                        <el-button size="small" type="primary" @click="doFilter">Filter</el-button>
-                        <el-button size="small" @click="clearFilter">Clear</el-button>
+                        <el-button size="small" type="primary" @click="doFilter">{{ $t('FILTER') }}</el-button>
+                        <el-button size="small" @click="clearFilter">{{ $t('CLEAR') }}</el-button>
                     </div>
                 </div>
             </div>
@@ -74,13 +74,13 @@
         </div>
         <el-dialog
             width="60%"
-            :append-to-body="true"
+            :append-to="$overlayTarget"
             :close-on-click-modal="false"
             :close-on-press-escape="!saving"
             :show-close="!saving"
             :destroy-on-close="true"
             class="dialog-edit"
-            :title="activeColumn + ' - Editor'"
+            :title="$t('DB_EDIT_TITLE', activeColumn)"
             v-model="dialogEdit">
             <textarea 
                 v-model="dialogValue" 
@@ -91,23 +91,23 @@
                 <el-button 
                     size="small" 
                     :disabled="saving"
-                    @click="dialogEdit = false">Close</el-button>
+                    @click="dialogEdit = false">{{ $t('CLOSE') }}</el-button>
                 <el-button 
                     size="small" 
                     type="primary" 
                     :loading="saving"
-                    @click="saveNode">Save</el-button>
+                    @click="saveNode">{{ $t('SAVE') }}</el-button>
             </template>
         </el-dialog>
         <el-dialog
             width="60%"
-            :append-to-body="true"
+            :append-to="$overlayTarget"
             :close-on-click-modal="false"
             :close-on-press-escape="!saving"
             :show-close="!saving"
             :destroy-on-close="true"
             class="dialog-insert"
-            :title="table + ' - Insert record'"
+            :title="$t('DB_INSERT_TITLE', table)"
             v-model="dialogInsert">
             <form ref="insertForm" class="form-insert" v-loading="saving" @submit.prevent="insertRecord">
                 <table><tbody>
@@ -115,8 +115,8 @@
                         <th>{{column.name}}</th>
                         <td>{{column.type}}</td>
                         <td>
-                            <span v-if="column.extra === 'auto_increment'">Auto Increment</span>
-                            <span v-else-if="column.default === 'CURRENT_TIMESTAMP'">Current Timestamp</span>
+                            <span v-if="column.extra === 'auto_increment'">{{ $t('AUTO_INCREMENT') }}</span>
+                            <span v-else-if="column.default === 'CURRENT_TIMESTAMP'">{{ $t('CURRENT_TIMESTAMP') }}</span>
                             <input 
                                 type="text"
                                 v-else 
@@ -130,23 +130,23 @@
                 <el-button 
                     size="small" 
                     :disabled="saving"
-                    @click="dialogInsert = false">Close</el-button>
+                    @click="dialogInsert = false">{{ $t('CLOSE') }}</el-button>
                 <el-button 
                     size="small" 
                     type="primary" 
                     :loading="saving"
-                    @click="insertRecord">Insert</el-button>
+                    @click="insertRecord">{{ $t('INSERT') }}</el-button>
             </template>
         </el-dialog>
         <el-dialog
             width="50%"
-            :append-to-body="true"
+            :append-to="$overlayTarget"
             :close-on-click-modal="false"
             :close-on-press-escape="!saving"
             :show-close="!saving"
             :destroy-on-close="true"
             class="dialog-insert"
-            :title="'Table `' + table + '`: Do you want to delete this record?'"
+            :title="$t('DB_DELETE_TITLE', table)"
             v-model="dialogDelete">
             <table><tbody>
                 <tr v-for="(value, key) in activeItem" :key="key">
@@ -158,12 +158,12 @@
                 <el-button 
                     size="small" 
                     :disabled="saving"
-                    @click="dialogDelete = false">Close</el-button>
+                    @click="dialogDelete = false">{{ $t('CLOSE') }}</el-button>
                 <el-button 
                     size="small" 
                     type="primary" 
                     :loading="saving"
-                    @click="deleteRecord">Delete</el-button>
+                    @click="deleteRecord">{{ $t('DELETE') }}</el-button>
             </template>
         </el-dialog>
     </div>
@@ -266,7 +266,7 @@ export default {
             if (this.dialogDelete && this.canModifySelection) {
                 this.mutate('db.deleteRecord', {
                     recordKey: this.recordKeys[this.activeRow],
-                }, 'Record deleted.');
+                }, this.$t('DB_DELETED'));
             }
         },
 
@@ -280,7 +280,7 @@ export default {
         insertRecord() {
             if (this.dialogInsert && this.databaseWrite && this.canInsert && !this.loading) {
                 const data = jQuery(this.$refs.insertForm).serializeArray();
-                this.mutate('db.insertRecord', { data: JSON.stringify(data) }, 'Record inserted.');
+                this.mutate('db.insertRecord', { data: JSON.stringify(data) }, this.$t('DB_INSERTED'));
             }
         },
 
@@ -290,7 +290,7 @@ export default {
                     recordKey: this.recordKeys[this.activeRow],
                     column: this.activeColumn,
                     value: this.dialogValue,
-                }, 'Record saved.');
+                }, this.$t('DB_SAVED'));
             }
         },
 
@@ -306,7 +306,7 @@ export default {
                 const response = await this.$ajax({ task, table, ...data });
 
                 if (!response.success) {
-                    alert(response.error || 'The database operation failed.');
+                    alert(response.error || this.$t('DB_FAILED'));
                     return;
                 }
 
@@ -317,7 +317,7 @@ export default {
                     await this.initTable();
                 }
             } catch {
-                alert('The database operation failed.');
+                alert(this.$t('DB_FAILED'));
             } finally {
                 this.saving = false;
             }
@@ -386,7 +386,7 @@ export default {
                 }
 
                 if (!response.data) {
-                    alert(response.error || 'Could not load the table.');
+                    alert(response.error || this.$t('TABLE_LOAD_FAILED'));
                     return;
                 }
 
@@ -396,7 +396,7 @@ export default {
                 this.loadedTable = table;
             } catch {
                 if (isCurrent()) {
-                    alert('Could not load the table.');
+                    alert(this.$t('TABLE_LOAD_FAILED'));
                 }
             } finally {
                 if (isCurrent()) {

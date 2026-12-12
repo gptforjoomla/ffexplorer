@@ -2,38 +2,38 @@
     <div class="ffexplorer-app">
         <el-button v-if="permissions.filesRead" :disabled="!fileRootLabel" type="primary" @click="explorerDialog = true">
             <template #icon><Folder /></template>
-            File Manager
+            {{ $t('FILE_MANAGER') }}
         </el-button>
         <el-button v-if="permissions.databaseRead" type="primary" @click="databaseDialog = true">
             <template #icon><Coin /></template>
-            Database
+            {{ $t('DATABASE') }}
         </el-button>
-        <p v-if="!permissions.filesRead && !permissions.databaseRead">You do not have permission to browse files or database tables.</p>
-        <p v-if="permissions.filesRead && !fileRootLabel">The File Manager root is unavailable. Check the component options.</p>
+        <p v-if="!permissions.filesRead && !permissions.databaseRead">{{ $t('NO_ACCESS') }}</p>
+        <p v-if="permissions.filesRead && !fileRootLabel">{{ $t('ROOT_UNAVAILABLE') }}</p>
         <el-dialog
             v-if="permissions.filesRead && fileRootLabel"
             v-model="explorerDialog"
-            title="File Manager"
+            :title="$t('FILE_MANAGER')"
             width="99%"
             top="1vh"
             class="ffexplorer-dialog"
             modal-class="ffexplorer-overlay"
             :close-on-click-modal="false"
             :close-on-press-escape="false"
-            append-to-body>
+            :append-to="$overlayTarget">
             <EApp />
         </el-dialog>
         <el-dialog
             v-if="permissions.databaseRead"
             v-model="databaseDialog"
-            title="Database"
+            :title="$t('DATABASE')"
             width="99%"
             top="1vh"
             class="ffexplorer-dialog"
             modal-class="ffexplorer-overlay"
             :close-on-click-modal="false"
             :close-on-press-escape="false"
-            append-to-body>
+            :append-to="$overlayTarget">
             <DApp />
         </el-dialog>
     </div>
