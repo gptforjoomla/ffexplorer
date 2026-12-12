@@ -1,6 +1,6 @@
 <template>
-    <div class="d-sidebar">
-        <div class="d-sidebar-header">
+    <div class="d-sidebar d-flex flex-column">
+        <div class="d-sidebar-header d-flex flex-shrink-0 align-items-center">
             <el-input
                 class="d-sidebar-table-search" 
                 type="text" 
@@ -30,19 +30,11 @@ export default {
 
 <style lang="scss">
 .d-sidebar {
-    display: flex;
-    flex-direction: column;
     width: 300px;
 
     .d-sidebar-header {
-        display: flex;
-        flex: none;
         min-height: 40px;
-        font-size: 14px;
-        line-height: 40px;
-        font-weight: bold;
         padding-bottom: 3px;
-        align-items: center;
     }
 }
 

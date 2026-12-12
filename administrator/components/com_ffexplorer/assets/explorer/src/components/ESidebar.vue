@@ -1,5 +1,5 @@
 <template>
-    <div class="e-sidebar">
+    <div class="e-sidebar d-flex flex-column">
         <div class="e-sidebar-header">
         </div>
         <ETree />
@@ -18,8 +18,6 @@ export default {
 
 <style lang="scss">
 .e-sidebar {
-    display: flex;
-    flex-direction: column;
     width: 300px;
 
     .e-sidebar-header {

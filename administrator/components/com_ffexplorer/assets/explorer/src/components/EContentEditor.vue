@@ -1,5 +1,5 @@
 <template>
-    <div class="e-content-editor"></div>
+    <div class="e-content-editor border"></div>
 </template>
 
 <script>
@@ -437,6 +437,5 @@ export default {
 .e-content-editor {
     flex: 1;
     min-height: 0;
-    border: solid 1px #ddd;
 }
 </style>

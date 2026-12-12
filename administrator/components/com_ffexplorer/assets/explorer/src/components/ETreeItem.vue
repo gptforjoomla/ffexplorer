@@ -1,7 +1,7 @@
 <template>
     <li class="e-tree-item" :class="{'e-folder': isFolder, 'e-file': !isFolder}">
         <div
-            class="e-tree-item-title"
+            class="e-tree-item-title text-nowrap user-select-none"
             :class="{selected: isSelected}"
             tabindex="0"
             @click="onClick"
@@ -14,7 +14,7 @@
             <span v-if="isFolder">[{{ isOpen ? '-' : '+' }}]</span> {{ item.name }}
         </div>
 
-        <ul v-show="isOpen" v-if="isFolder">
+        <ul v-show="isOpen" v-if="isFolder" class="list-unstyled">
             <ETreeItem
                 v-for="child in item.children"
                 :key="child.path"
@@ -160,9 +160,7 @@ export default {
 
 <style lang="scss">
 .e-tree-item-title {
-    white-space: nowrap;
     cursor: pointer;
-    user-select: none;
     transition: background-color 300ms;
 
     &.selected {

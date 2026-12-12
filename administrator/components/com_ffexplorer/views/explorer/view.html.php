@@ -84,7 +84,7 @@ class FfexplorerViewExplorer extends HtmlView
             'fileRootLabel' => $rootLabel,
             'maxFileSizeUpload' => ini_get('upload_max_filesize'),
             'uploadForm' => implode('', array(
-                '<form class="context-download-file" action="' . Uri::base() . '?option=com_ffexplorer" method="post">',
+                '<form class="context-download-file d-none" action="' . Uri::base() . '?option=com_ffexplorer" method="post">',
                     '<input type="hidden" name="option" value="com_ffexplorer">',
                     '<input type="hidden" name="task" value="explorer.download">',
                     '<input type="hidden" name="path" value="" class="file-path">',

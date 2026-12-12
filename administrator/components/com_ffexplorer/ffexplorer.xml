@@ -6,7 +6,7 @@
     <copyright>See LICENSE</copyright>
     <license>MIT</license>
     <authorUrl>https://github.com/gptforjoomla/ffexplorer</authorUrl>
-    <version>1.0.15</version>
+    <version>1.0.16</version>
 	<description>COM_FFEXPLORER_XML_DESCRIPTION</description>
 	<scriptfile>script.php</scriptfile>
 

@@ -1,17 +1,18 @@
 <template>
-    <div class="d-sidebar-items">
-        <table class="d-item-list">
+    <div class="d-sidebar-items overflow-auto border p-1">
+        <table class="d-item-list w-100">
             <tbody>
                 <tr
-                    class="d-item"
+                    class="d-item user-select-none"
                     v-for="item in filteredList"
                     :key="item.name"
                     :class="{active: item.name === activeTable}"
                     @click="selectTable(item.name)">
                     <td class="item-label">{{item.name}}</td>
-                    <td class="item-size">
-                        <span>{{parseSize(item.size)}}</span>
-                        <div class="item-size-percent" :style="{width: getSizePercent(item.size) + '%' }"></div>
+                    <td class="item-size position-relative text-nowrap">
+                        <span class="position-relative">{{parseSize(item.size)}}</span>
+                        <div class="item-size-percent position-absolute top-0 bottom-0 rounded-1 opacity-50"
+                            :style="{ width: getSizePercent(item.size) + '%' }"></div>
                     </td>
                 </tr>
             </tbody>
@@ -99,17 +100,11 @@ export default {
 .d-sidebar-items {
     flex: 1;
     min-height: 0;
-    overflow: auto;
-    border: solid 1px #ddd;
-    padding: 5px;
 
     .d-item-list {
-        min-width: 100%;
-
         > tbody > tr {
             border-bottom: dashed 1px #ddd;
             cursor: pointer;
-            user-select: none;
             transition: background-color 300ms;
 
             &:hover {
@@ -130,25 +125,17 @@ export default {
         }
 
         .item-size {
-            position: relative;
             text-align: right;
-            white-space: nowrap;
             border-left: dashed 1px #eaeaea;
 
             span {
-                position: relative;
                 z-index: 1;
             }
 
             .item-size-percent {
-                position: absolute;
-                top: 0;
                 left: 0;
-                bottom: 0;
                 right: 0;
                 background-color: #d4d4d4;
-                opacity: 0.5;
-                border-radius: 3px;
                 z-index: 0;
                 transition: background-color 300ms;
             }

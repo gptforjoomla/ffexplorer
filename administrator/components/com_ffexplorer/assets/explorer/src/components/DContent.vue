@@ -1,9 +1,9 @@
 <template>
-    <div class="d-content" 
+    <div class="d-content d-flex flex-column overflow-hidden"
         v-loading="loading">
-        <div class="d-content-header">
-            <div class="header-toolbar" v-if="table">
-                <div class="header-toolbar-col" style="margin-right: 10px; flex-grow: 1;">
+        <div class="d-content-header d-flex flex-shrink-0">
+            <div class="header-toolbar d-flex flex-wrap flex-grow-1 align-items-start gap-1 mb-1" v-if="table">
+                <div class="d-flex flex-grow-1 flex-wrap gap-1">
                     <el-button 
                         size="small"
                         v-if="databaseWrite"
@@ -11,14 +11,15 @@
                         type="success"
                         @click="openDialogInsert">{{ $t('INSERT') }}</el-button>
                     <el-button 
+                        class="m-0"
                         size="small" 
                         v-if="databaseWrite"
                         :disabled="!canModifySelection || saving"
                         type="danger"
                         @click="openDialogDelete">{{ $t('DELETE') }}</el-button>
                 </div>
-                <div class="header-toolbar-col filter-bar">
-                    <div class="filter-col" style="margin-right: 5px; display: flex;">
+                <div class="filter-bar d-flex flex-wrap gap-1">
+                    <div class="filter-col d-flex flex-wrap gap-1">
                         <!-- Atum hides tooltip poppers without the show class. -->
                         <el-select size="small" clearable v-model="filterCol" popper-class="show" :append-to="$overlayTarget">
                             <el-option 
@@ -35,19 +36,19 @@
                         </el-select>
                         <el-input size="small" :placeholder="$t('FILTER_VALUE')" v-model="filterValue" />
                     </div>
-                    <div class="filter-col">
+                    <div class="d-flex gap-1">
                         <el-button size="small" type="primary" @click="doFilter">{{ $t('FILTER') }}</el-button>
-                        <el-button size="small" @click="clearFilter">{{ $t('CLEAR') }}</el-button>
+                        <el-button class="m-0" size="small" @click="clearFilter">{{ $t('CLEAR') }}</el-button>
                     </div>
                 </div>
             </div>
             
         </div>
-        <div class="d-content-inner" :style="{overflow: loading ? 'hidden' : 'auto'}">
-            <table class="d-content-table">
+        <div class="d-content-inner border" :class="loading ? 'overflow-hidden' : 'overflow-auto'">
+            <table class="d-content-table position-relative">
                 <thead>
                     <tr>
-                        <th v-for="column in columns" :key="column.name">{{column.name}}</th>
+                        <th v-for="column in columns" :key="column.name" class="position-sticky top-0">{{column.name}}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -56,13 +57,14 @@
                         :class="{selected: activeRow === row}">
                         <td v-for="column in columns"
                             :key="column.name"
+                            class="text-truncate user-select-none"
                             :class="{selected: activeRow === row && activeColumn === column.name}"
                             @click="selectNode(row, column.name)">{{formatCell(item[column.name])}}</td>
                     </tr>
                 </tbody>
             </table>
         </div>
-        <div class="d-content-pagination">
+        <div class="d-content-pagination d-flex flex-shrink-0 justify-content-end mt-1">
             <el-pagination
                 layout="jumper, prev, pager, next"
                 :page-size="50"
@@ -80,11 +82,13 @@
             :show-close="!saving"
             :destroy-on-close="true"
             class="dialog-edit"
+            body-class="p-2"
+            footer-class="p-2"
             :title="$t('DB_EDIT_TITLE', activeColumn)"
             v-model="dialogEdit">
-            <textarea 
-                v-model="dialogValue" 
-                style="width: 100%; box-sizing: border-box;" 
+            <textarea
+                class="w-100"
+                v-model="dialogValue"
                 rows="15"
                 :disabled="saving"></textarea>
             <template #footer>
@@ -110,14 +114,15 @@
             :title="$t('DB_INSERT_TITLE', table)"
             v-model="dialogInsert">
             <form ref="insertForm" class="form-insert" v-loading="saving" @submit.prevent="insertRecord">
-                <table><tbody>
+                <table class="w-100"><tbody>
                     <tr v-for="column in cloneColumns" :key="column.name">
-                        <th>{{column.name}}</th>
-                        <td>{{column.type}}</td>
-                        <td>
+                        <th class="text-nowrap">{{column.name}}</th>
+                        <td class="text-truncate">{{column.type}}</td>
+                        <td class="text-truncate">
                             <span v-if="column.extra === 'auto_increment'">{{ $t('AUTO_INCREMENT') }}</span>
                             <span v-else-if="column.default === 'CURRENT_TIMESTAMP'">{{ $t('CURRENT_TIMESTAMP') }}</span>
                             <input 
+                                class="m-0"
                                 type="text"
                                 v-else 
                                 v-model="column.default"
@@ -148,10 +153,10 @@
             class="dialog-insert"
             :title="$t('DB_DELETE_TITLE', table)"
             v-model="dialogDelete">
-            <table><tbody>
+            <table class="w-100"><tbody>
                 <tr v-for="(value, key) in activeItem" :key="key">
-                    <th>{{key}}</th>
-                    <td>{{formatCell(value)}}</td>
+                    <th class="text-nowrap">{{key}}</th>
+                    <td class="text-truncate">{{formatCell(value)}}</td>
                 </tr>
             </tbody></table>
             <template #footer>
@@ -416,67 +421,35 @@ export default {
 
 <style lang="scss">
 .d-content {
-    display: flex;
     flex: 1;
-    flex-direction: column;
-    margin-left: 10px;
-    overflow: hidden;
 
     .el-loading-mask {
         z-index: 1000;
     }
 
     .d-content-header {
-        flex: none;
         min-height: 38px;
-        display: flex;
 
-        .header-toolbar {
-            flex: 1;
-            display: flex;
-            flex-wrap: wrap;
+        .filter-col > .el-select {
+            width: 120px;
+        }
 
-            .header-toolbar-col {
-                margin-bottom: 5px;
-            }
-
-            .filter-bar {
-                display: flex;
-                flex-wrap: wrap;
-
-                .filter-col {
-                    margin-bottom: 5px;
-                }
-            }
-
-            .filter-col > .el-select {
-                width: 120px;
-                margin-inline-end: 4px;
-            }
-
-            .filter-col > .el-input {
-                width: 150px;
-            }
+        .filter-col > .el-input {
+            width: 150px;
         }
     }
 
     .d-content-inner {
         flex: 1;
         min-height: 0;
-        overflow: auto;
-        border: solid 1px #ddd;
     }
 
     .d-content-table {
-        position: relative;
-
         th {
             text-align: unset;
             max-width: 300px;
             padding: 3px 10px;
             word-break: normal;
-            position: sticky;
-            top: 0;
             background-color: #eee;
             box-shadow: 0 2px 2px -1px rgba(0, 0, 0, 0.4);
             border-right: solid 1px #ddd;
@@ -493,10 +466,6 @@ export default {
             > td {
                 max-width: 300px;
                 padding: 3px 10px;
-                overflow: hidden;
-                white-space: nowrap;
-                text-overflow: ellipsis;
-                user-select: none;
                 transition: background-color 300ms;
                 border-right: solid 1px #ddd;
                 border-bottom: solid 1px #ddd;
@@ -508,53 +477,20 @@ export default {
             }
         }
     }
-
-    .d-content-pagination {
-        display: flex;
-        flex: none;
-        justify-content: flex-end;
-        margin-top: 5px;
-    }
-
-    .el-button + .el-button {
-        margin-inline-start: 4px;
-    }
-}
-
-.dialog-edit {
-    .el-dialog__body {
-        padding: 10px;
-    }
-    
-    .el-dialog__footer {
-        padding: 10px;
-    }
 }
 
 .dialog-insert {
-    table {
-        width: 100%;
+    table > tbody > tr {
+        border-bottom: dashed 1px #ddd;
 
-        > tbody > tr {
-            border-bottom: dashed 1px #ddd;
+        th {
+            text-align: unset;
+            padding: 5px;
+        }
 
-            th {
-                text-align: unset;
-                padding: 5px;
-                white-space: nowrap;
-            }
-
-            td {
-                padding: 5px;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                white-space: nowrap;
-                max-width: 300px;
-
-                input {
-                    margin: 0;
-                }
-            }
+        td {
+            padding: 5px;
+            max-width: 300px;
         }
     }
 }

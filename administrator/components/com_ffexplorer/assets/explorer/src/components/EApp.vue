@@ -1,5 +1,5 @@
 <template>
-    <div class="e-app">
+    <div class="e-app ffexplorer-workspace d-flex flex-grow-1 gap-2">
         <ESidebar />
         <EContent />
     </div>
@@ -16,11 +16,3 @@ export default {
     },
 }
 </script>
-
-<style>
-.e-app {
-    display: flex;
-    flex: 1;
-    min-height: 0;
-}
-</style>

@@ -16,7 +16,8 @@
             :title="$t('FILE_MANAGER')"
             width="99%"
             top="1vh"
-            class="ffexplorer-dialog"
+            class="ffexplorer-dialog d-flex flex-column"
+            body-class="d-flex flex-column"
             modal-class="ffexplorer-overlay"
             :close-on-click-modal="false"
             :close-on-press-escape="false"
@@ -29,7 +30,8 @@
             :title="$t('DATABASE')"
             width="99%"
             top="1vh"
-            class="ffexplorer-dialog"
+            class="ffexplorer-dialog d-flex flex-column"
+            body-class="d-flex flex-column"
             modal-class="ffexplorer-overlay"
             :close-on-click-modal="false"
             :close-on-press-escape="false"
@@ -73,14 +75,10 @@ export default {
 
 .el-dialog.ffexplorer-dialog {
     --el-dialog-padding-primary: 0;
-    display: flex;
-    flex-direction: column;
     height: 98vh;
 
     .el-dialog__body {
-        display: flex;
         flex: 1;
-        flex-direction: column;
         min-height: 0;
         padding: 0 20px 12px;
     }
@@ -95,5 +93,9 @@ export default {
         width: 36px;
         height: 32px;
     }
+}
+
+.ffexplorer-workspace {
+    min-height: 0;
 }
 </style>

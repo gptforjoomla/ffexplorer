@@ -1,7 +1,7 @@
 <template>
-    <div class="e-tree">
-        <div class="e-folders" @contextmenu.prevent @scroll="$refs.menu.close()">
-            <ul class="e-folders-list">
+    <div class="e-tree d-flex flex-column">
+        <div class="e-folders overflow-auto border" @contextmenu.prevent @scroll="$refs.menu.close()">
+            <ul class="e-folders-list list-unstyled m-0 p-1 font-monospace">
                 <ETreeItem
                     v-for="item in treeData"
                     :key="item.path"
@@ -91,7 +91,7 @@
             :close-on-press-escape="false"
             v-model="permissionDialog">
             <div v-loading="permissionLoading">
-                <table class="permission-config">
+                <table class="permission-config w-100">
                     <tbody>
                     <tr>
                         <td></td>
@@ -140,12 +140,12 @@
             </template>
         </el-dialog>
         <el-dialog 
-            style="text-align: center;"
+            class="text-center"
             :title="previewImage.name"
             :append-to="$overlayTarget"
             @closed="clearPreviewImage"
             v-model="previewImageDialog">
-            <img style="box-shadow: 0px 1px 3px 0px rgba(0,0,0,0.75);" 
+            <img class="shadow-sm"
                 :key="previewImage.path"
                 :src="previewImage.path">
         </el-dialog>
@@ -976,30 +976,21 @@ export default {
 
 <style lang="scss">
 .e-tree {
-    display: flex;
     flex: 1;
-    flex-direction: column;
     min-height: 0;
 }
 
 .e-folders {
     flex: 1;
     min-height: 0;
-    overflow: auto;
-    border: solid 1px #ddd;
 
     ul.e-folders-list {
-        padding: 5px;
         min-width: max-content;
-        margin: 0;
-        list-style: none;
-        font-family: monospace;
 
         ul {
             margin-left: 10px;
             padding-left: 10px;
             border-left: dashed 1px #ccc;
-            list-style: none;
         }
     }
 
@@ -1007,8 +998,6 @@ export default {
 
 .permission-dialog {
     .permission-config {
-        width: 100%;
-
         td {
             padding: 8px;
             line-height: 18px;
@@ -1017,10 +1006,6 @@ export default {
             border-bottom: 1px solid #ddd;
         }
     }
-}
-
-.context-download-file {
-    display: none;
 }
 
 .el-loading-mask.compress-loading {

@@ -1,8 +1,8 @@
 <template>
-    <div class="e-content">
+    <div class="e-content d-flex flex-column overflow-hidden">
         <draggable
             ref="tabs"
-            class="e-content-tabs"
+            class="e-content-tabs d-flex flex-shrink-0 position-relative overflow-hidden"
             v-model="files"
             item-key="path"
             ghost-class="ghost"
@@ -10,25 +10,25 @@
         >
             <template #item="{ element: file }">
               <div
-                class="e-content-tab-item"
-                :class="{active: file.path === current, deleted: file.status === 'deleted'}"
+                class="e-content-tab-item position-relative user-select-none text-nowrap"
+                :class="{ active: file.path === current, 'deleted text-decoration-line-through': file.status === 'deleted' }"
                 :title="file.path"
                 @click="open(file)"
             >
-                <div class="file-status is-saving" v-if="file.status === 'opening' || file.status === 'saving'">•</div>
-                <div class="file-status is-dirty" v-if="file.status === 'dirty'">•</div>
+                <div class="file-status is-saving position-absolute" v-if="file.status === 'opening' || file.status === 'saving'">•</div>
+                <div class="file-status is-dirty position-absolute" v-if="file.status === 'dirty'">•</div>
                 <div class="tab-item-title">{{file.name}}</div>
                 <svg 
                     aria-hidden="true" 
                     focusable="false" 
                     data-prefix="fas" 
                     data-icon="times" 
-                    class="svg-inline--fa fa-times fa-w-11" 
+                    class="svg-inline--fa fa-times fa-w-11 position-absolute"
                     role="img" 
                     xmlns="http://www.w3.org/2000/svg" 
                     license="https://fontawesome.com/license" 
                     viewBox="0 0 352 512"
-                    :style="{visibility: file.path === current ? 'visible' : 'hidden'}" 
+                    :class="{ invisible: file.path !== current }"
                     @click.prevent.stop="close(file.path)"
                 >
                     <path fill="currentColor" d="M242.72 256l100.07-100.07c12.28-12.28 12.28-32.19 0-44.48l-22.24-22.24c-12.28-12.28-32.19-12.28-44.48 0L176 189.28 75.93 89.21c-12.28-12.28-32.19-12.28-44.48 0L9.21 111.45c-12.28 12.28-12.28 32.19 0 44.48L109.28 256 9.21 356.07c-12.28 12.28-12.28 32.19 0 44.48l22.24 22.24c12.28 12.28 32.2 12.28 44.48 0L176 322.72l100.07 100.07c12.28 12.28 32.2 12.28 44.48 0l22.24-22.24c12.28-12.28 12.28-32.19 0-44.48L242.72 256z"></path>
@@ -224,32 +224,17 @@ export default {
 
 <style lang="scss">
 .e-content {
-    display: flex;
     flex: 1;
-    flex-direction: column;
-    margin-left: 10px;
-    overflow: hidden;
 
     .e-content-tabs {
-        flex: none;
-        position: relative;
         min-height: 43px;
         line-height: 15px;
-        display: flex;
-        overflow: hidden;
 
         .e-content-tab-item {
-            position: relative;
-            padding-top: 12px;
-            padding-bottom: 12px;
-            padding-left: 10px;
-            padding-right: 17px;
-            user-select: none;
-            white-space: nowrap;
+            padding: 12px 17px 12px 10px;
             cursor: pointer;
 
             .file-status {
-                position: absolute;
                 top: 5px;
                 left: 2px;
                 font-size: 18px;
@@ -264,7 +249,6 @@ export default {
             }
 
             svg.fa-times {
-                position: absolute;
                 top: 12px;
                 right: 3px;
                 width: 10px;
@@ -287,10 +271,6 @@ export default {
             &.active {
                 color: #409eff !important;
                 border-bottom: solid 1px #409eff;
-            }
-
-            &.deleted {
-                text-decoration: line-through;
             }
         }
     }

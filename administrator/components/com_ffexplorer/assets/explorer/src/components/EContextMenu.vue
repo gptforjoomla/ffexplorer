@@ -1,5 +1,6 @@
 <template>
-    <ul v-if="visible" ref="menu" class="e-context-menu" role="menu" :aria-label="$t('FILE_ACTIONS')"
+    <ul v-if="visible" ref="menu" class="e-context-menu position-fixed overflow-auto list-unstyled m-0 py-1 px-0 border rounded-1 shadow-sm"
+        role="menu" :aria-label="$t('FILE_ACTIONS')"
         :style="{ left: x + 'px', top: y + 'px' }" @click="close" @keydown="onKeydown">
         <slot />
     </ul>
@@ -75,18 +76,10 @@ export default {
 
 <style lang="scss">
 .e-context-menu {
-    position: fixed;
     z-index: 100;
     max-height: 100vh;
-    overflow: auto;
     min-width: 10rem;
-    margin: 0;
-    padding: 4px 0;
-    list-style: none;
     background: var(--el-bg-color-overlay, #fff);
-    border: 1px solid var(--el-border-color-light, #ddd);
-    border-radius: 4px;
-    box-shadow: var(--el-box-shadow-light);
 
     .menu-divider {
         border-bottom: 1px dashed var(--el-border-color-light, #ddd);
