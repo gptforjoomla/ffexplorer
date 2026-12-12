@@ -18,21 +18,15 @@
                 <div class="file-status is-saving position-absolute" v-if="file.status === 'opening' || file.status === 'saving'">•</div>
                 <div class="file-status is-dirty position-absolute" v-if="file.status === 'dirty'">•</div>
                 <div class="tab-item-title">{{file.name}}</div>
-                <svg 
-                    aria-hidden="true" 
-                    focusable="false" 
-                    data-prefix="fas" 
-                    data-icon="times" 
-                    class="svg-inline--fa fa-times fa-w-11 position-absolute"
-                    role="img" 
-                    xmlns="http://www.w3.org/2000/svg" 
-                    license="https://fontawesome.com/license" 
-                    viewBox="0 0 352 512"
+                <button
+                    type="button"
+                    class="tab-close btn position-absolute border-0 p-0 text-reset"
+                    :aria-label="$t('CLOSE')"
                     :class="{ invisible: file.path !== current }"
                     @click.prevent.stop="close(file.path)"
                 >
-                    <path fill="currentColor" d="M242.72 256l100.07-100.07c12.28-12.28 12.28-32.19 0-44.48l-22.24-22.24c-12.28-12.28-32.19-12.28-44.48 0L176 189.28 75.93 89.21c-12.28-12.28-32.19-12.28-44.48 0L9.21 111.45c-12.28 12.28-12.28 32.19 0 44.48L109.28 256 9.21 356.07c-12.28 12.28-12.28 32.19 0 44.48l22.24 22.24c12.28 12.28 32.2 12.28 44.48 0L176 322.72l100.07 100.07c12.28 12.28 32.2 12.28 44.48 0l22.24-22.24c12.28-12.28 12.28-32.19 0-44.48L242.72 256z"></path>
-                </svg>
+                    <span class="icon-times" aria-hidden="true"></span>
+                </button>
               </div>
             </template>
         </draggable>
@@ -248,11 +242,13 @@ export default {
                 }
             }
 
-            svg.fa-times {
-                top: 12px;
-                right: 3px;
-                width: 10px;
-                height: 10px;
+            .tab-close {
+                top: 10px;
+                right: 2px;
+                width: 14px;
+                height: 14px;
+                font-size: 0.75rem;
+                line-height: 1;
                 opacity: 0.7;
 
                 &:hover {
@@ -263,7 +259,7 @@ export default {
             &:hover {
                 border-bottom: solid 1px rgb(199, 199, 199);
 
-                svg {
+                .tab-close {
                     visibility: visible !important;
                 }
             }

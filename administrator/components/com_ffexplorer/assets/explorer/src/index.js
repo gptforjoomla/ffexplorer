@@ -1,26 +1,20 @@
 import { createApp, h } from 'vue';
 import { createPinia } from 'pinia';
 import {
-    ElButton,
     ElConfigProvider,
     ElDialog,
-    ElInput,
     ElLoading,
     ElMessage,
     ElMessageBox,
     ElPagination,
-    ElSelect,
     ElUpload,
 } from 'element-plus';
 import fa from 'element-plus/es/locale/lang/fa';
-import 'element-plus/es/components/button/style/css';
 import 'element-plus/es/components/dialog/style/css';
-import 'element-plus/es/components/input/style/css';
 import 'element-plus/es/components/loading/style/css';
 import 'element-plus/es/components/message/style/css';
 import 'element-plus/es/components/message-box/style/css';
 import 'element-plus/es/components/pagination/style/css';
-import 'element-plus/es/components/select/style/css';
 import 'element-plus/es/components/upload/style/css';
 import App from './App.vue';
 import { translate } from './utils';
@@ -38,8 +32,8 @@ document.addEventListener('DOMContentLoaded', () => {
     app.use(createPinia());
 
     for (const plugin of [
-        ElButton, ElDialog, ElInput, ElLoading, ElMessage, ElMessageBox,
-        ElPagination, ElSelect, ElUpload,
+        ElDialog, ElLoading, ElMessage, ElMessageBox,
+        ElPagination, ElUpload,
     ]) {
         app.use(plugin);
     }

@@ -57,6 +57,7 @@
             :title="$t('UPLOAD')"
             :append-to="$overlayTarget"
             :destroy-on-close="true"
+            footer-class="d-flex justify-content-end"
             :show-close="false"
             :close-on-click-modal="false"
             :close-on-press-escape="false"
@@ -68,16 +69,17 @@
                 :on-success="onSuccessUpload"
                 :on-error="onUploadError"
                 :multiple="true">
-                <el-button size="small" type="primary">{{ $t('UPLOAD_ACTION') }}</el-button>
+                <span class="btn btn-sm btn-primary">{{ $t('UPLOAD_ACTION') }}</span>
                 <template #tip>
                     <div class="el-upload__tip">{{ $t('UPLOAD_LIMIT', maxFileSizeUpload + 'B') }}</div>
                 </template>
             </el-upload>
             <template #footer>
-                <el-button 
-                    size="small"
-                    :loading="uploadDialogBusy"
-                    @click="onCloseUploadDialog">{{ $t('CLOSE') }}</el-button>
+                <button type="button" class="btn btn-sm btn-secondary d-inline-flex align-items-center gap-1"
+                    :disabled="uploadDialogBusy" :aria-busy="uploadDialogBusy" @click="onCloseUploadDialog">
+                    <span v-if="uploadDialogBusy" class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                    {{ $t('CLOSE') }}
+                </button>
             </template>
         </el-dialog>
         <el-dialog 
@@ -86,6 +88,7 @@
             width="400px"
             :append-to="$overlayTarget"
             :destroy-on-close="true"
+            footer-class="d-flex justify-content-end gap-1"
             :show-close="false"
             :close-on-click-modal="false"
             :close-on-press-escape="false"
@@ -101,21 +104,21 @@
                     </tr>
                     <tr>
                         <td>{{ $t('READ') }}</td>
-                        <td><input type="checkbox" v-model="chmod.userRead"></td>
-                        <td><input type="checkbox" v-model="chmod.groupRead"></td>
-                        <td><input type="checkbox" v-model="chmod.worldRead"></td>
+                        <td><input class="form-check-input m-0" type="checkbox" v-model="chmod.userRead"></td>
+                        <td><input class="form-check-input m-0" type="checkbox" v-model="chmod.groupRead"></td>
+                        <td><input class="form-check-input m-0" type="checkbox" v-model="chmod.worldRead"></td>
                     </tr>
                     <tr>
                         <td>{{ $t('WRITE') }}</td>
-                        <td><input type="checkbox" v-model="chmod.userWrite"></td>
-                        <td><input type="checkbox" v-model="chmod.groupWrite"></td>
-                        <td><input type="checkbox" v-model="chmod.worldWrite"></td>
+                        <td><input class="form-check-input m-0" type="checkbox" v-model="chmod.userWrite"></td>
+                        <td><input class="form-check-input m-0" type="checkbox" v-model="chmod.groupWrite"></td>
+                        <td><input class="form-check-input m-0" type="checkbox" v-model="chmod.worldWrite"></td>
                     </tr>
                     <tr>
                         <td>{{ $t('EXECUTE') }}</td>
-                        <td><input type="checkbox" v-model="chmod.userExecute"></td>
-                        <td><input type="checkbox" v-model="chmod.groupExecute"></td>
-                        <td><input type="checkbox" v-model="chmod.worldExecute"></td>
+                        <td><input class="form-check-input m-0" type="checkbox" v-model="chmod.userExecute"></td>
+                        <td><input class="form-check-input m-0" type="checkbox" v-model="chmod.groupExecute"></td>
+                        <td><input class="form-check-input m-0" type="checkbox" v-model="chmod.worldExecute"></td>
                     </tr>
                     <tr>
                         <td>{{ $t('PERMISSION') }}</td>
@@ -127,16 +130,15 @@
                 </table>
             </div>
             <template #footer>
-                <el-button 
-                    size="small"
+                <button type="button" class="btn btn-sm btn-secondary"
                     :disabled="permissionLoading"
-                    @click="closePermissionDialog">{{ $t('CLOSE') }}</el-button>
-                <el-button 
+                    @click="closePermissionDialog">{{ $t('CLOSE') }}</button>
+                <button
                     v-if="canWrite"
-                    size="small"
-                    type="primary"
+                    type="button"
+                    class="btn btn-sm btn-primary"
                     :disabled="permissionLoading"
-                    @click="savePermission">{{ $t('SAVE') }}</el-button>
+                    @click="savePermission">{{ $t('SAVE') }}</button>
             </template>
         </el-dialog>
         <el-dialog 
@@ -416,7 +418,8 @@ export default {
             $form.submit();
         },
 
-        compress() {
+        async compress() {
+            const path = this.contextItem.path;
             const loading = this.$loading({
                 lock: true,
                 text: this.$t('COMPRESSING'),
@@ -424,35 +427,32 @@ export default {
                 customClass: 'compress-loading'
             });
 
-            this.$ajax({
-                task: 'explorer.compress',
-                path: this.contextItem.path,
-            })
-            .then(res => {
-                if (res.error) {
-                    alert(res.error);
+            try {
+                const response = await this.$ajax({ task: 'explorer.compress', path });
+                if (!response?.success) {
+                    alert(response?.error || this.$t('COMPRESS_FAILED'));
                     return;
                 }
 
-                const parent = this.getParent(this.treeData[0], this.contextItem.path);
-                
-                return new Promise((resolve, reject) => {
-                    this.refreshNode(parent).then(() => {
-                        this.$message({
-                            type: 'success',
-                            message: this.$t('COMPRESS_DONE')
-                        });
-
-                        resolve();
-                    });
+                this.$message({
+                    type: 'success',
+                    message: this.$t('COMPRESS_DONE'),
                 });
-            })
-            .catch(error => {
-                alert(this.$t('COMPRESS_FAILED'));
-            })
-            .finally(() => {
+
+                const parent = this.getParent(this.treeData[0], path);
+                if (parent) {
+                    await this.refreshNode(parent).catch(error => {
+                        if (typeof error !== 'string') {
+                            alert(this.$t('REFRESH_FAILED'));
+                        }
+                    });
+                }
+            } catch (error) {
+                const interrupted = [502, 504].includes(error?.status);
+                alert(this.$t(interrupted ? 'COMPRESS_INTERRUPTED' : 'COMPRESS_FAILED'));
+            } finally {
                 loading.close();
-            });
+            }
         },
 
         savePermission() {

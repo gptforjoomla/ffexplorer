@@ -1,11 +1,11 @@
 <template>
     <div class="d-sidebar d-flex flex-column">
         <div class="d-sidebar-header d-flex flex-shrink-0 align-items-center">
-            <el-input
-                class="d-sidebar-table-search" 
-                type="text" 
+            <input
+                type="text"
+                class="form-control form-control-sm"
                 :placeholder="$t('SEARCH_TABLE')"
-                size="small"
+                :aria-label="$t('SEARCH_TABLE')"
                 v-model="explorerStore.databaseKeyword" />
         </div>
         <DSidebarItems />

@@ -2,43 +2,42 @@
     <div class="d-content d-flex flex-column overflow-hidden"
         v-loading="loading">
         <div class="d-content-header d-flex flex-shrink-0">
-            <div class="header-toolbar d-flex flex-wrap flex-grow-1 align-items-start gap-1 mb-1" v-if="table">
+            <div class="header-toolbar d-flex flex-wrap w-100 align-items-center gap-1 mb-1" v-if="table">
                 <div class="d-flex flex-grow-1 flex-wrap gap-1">
-                    <el-button 
-                        size="small"
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-success"
                         v-if="databaseWrite"
                         :disabled="!canInsert || loading || saving"
-                        type="success"
-                        @click="openDialogInsert">{{ $t('INSERT') }}</el-button>
-                    <el-button 
-                        class="m-0"
-                        size="small" 
+                        @click="openDialogInsert">{{ $t('INSERT') }}</button>
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-danger"
                         v-if="databaseWrite"
                         :disabled="!canModifySelection || saving"
-                        type="danger"
-                        @click="openDialogDelete">{{ $t('DELETE') }}</el-button>
+                        @click="openDialogDelete">{{ $t('DELETE') }}</button>
                 </div>
-                <div class="filter-bar d-flex flex-wrap gap-1">
-                    <div class="filter-col d-flex flex-wrap gap-1">
-                        <!-- Atum hides tooltip poppers without the show class. -->
-                        <el-select size="small" clearable v-model="filterCol" popper-class="show" :append-to="$overlayTarget">
-                            <el-option 
-                                v-for="col in filterColumns" 
-                                :key="col"
-                                :value="col"
-                                :label="col" />
-                        </el-select>
-                        <el-select size="small" v-model="filterMethod" popper-class="show" :append-to="$overlayTarget">
-                            <el-option :key="'equal'" :value="'equal'"  :label="'='"></el-option>
-                            <el-option :key="'like_both'" :value="'like_both'" :label="$t('LIKE_BOTH')"></el-option>
-                            <el-option :key="'like_start'" :value="'like_start'" :label="$t('LIKE_START')"></el-option>
-                            <el-option :key="'like_end'" :value="'like_end'" :label="$t('LIKE_END')"></el-option>
-                        </el-select>
-                        <el-input size="small" :placeholder="$t('FILTER_VALUE')" v-model="filterValue" />
+                <div class="filter-bar d-flex flex-wrap align-items-center gap-1 mw-100">
+                    <div class="filter-col d-flex flex-wrap gap-1 mw-100">
+                        <select class="form-select form-select-sm w-auto mw-100"
+                            :title="filterCol || $t('FILTER_COLUMN')"
+                            :aria-label="$t('FILTER_COLUMN')" v-model="filterCol">
+                            <option value="">{{ $t('FILTER_COLUMN') }}</option>
+                            <option v-for="column in filterColumns" :key="column" :value="column">{{ column }}</option>
+                        </select>
+                        <select class="form-select form-select-sm w-auto mw-100"
+                            :aria-label="$t('FILTER_METHOD')" v-model="filterMethod">
+                            <option value="equal">=</option>
+                            <option value="like_both">{{ $t('LIKE_BOTH') }}</option>
+                            <option value="like_start">{{ $t('LIKE_START') }}</option>
+                            <option value="like_end">{{ $t('LIKE_END') }}</option>
+                        </select>
+                        <input type="text" class="form-control form-control-sm filter-value mw-100"
+                            :placeholder="$t('FILTER_VALUE')" :aria-label="$t('FILTER_VALUE')" v-model="filterValue" />
                     </div>
-                    <div class="d-flex gap-1">
-                        <el-button size="small" type="primary" @click="doFilter">{{ $t('FILTER') }}</el-button>
-                        <el-button class="m-0" size="small" @click="clearFilter">{{ $t('CLEAR') }}</el-button>
+                    <div class="d-flex flex-wrap gap-1 mw-100">
+                        <button type="button" class="btn btn-sm btn-primary" @click="doFilter">{{ $t('FILTER') }}</button>
+                        <button type="button" class="btn btn-sm btn-secondary" @click="clearFilter">{{ $t('CLEAR') }}</button>
                     </div>
                 </div>
             </div>
@@ -83,24 +82,24 @@
             :destroy-on-close="true"
             class="dialog-edit"
             body-class="p-2"
-            footer-class="p-2"
+            footer-class="d-flex justify-content-end gap-1 p-2"
             :title="$t('DB_EDIT_TITLE', activeColumn)"
             v-model="dialogEdit">
             <textarea
-                class="w-100"
+                class="form-control"
+                :aria-label="$t('DB_EDIT_TITLE', activeColumn)"
                 v-model="dialogValue"
                 rows="15"
                 :disabled="saving"></textarea>
             <template #footer>
-                <el-button 
-                    size="small" 
+                <button type="button" class="btn btn-sm btn-secondary"
                     :disabled="saving"
-                    @click="dialogEdit = false">{{ $t('CLOSE') }}</el-button>
-                <el-button 
-                    size="small" 
-                    type="primary" 
-                    :loading="saving"
-                    @click="saveNode">{{ $t('SAVE') }}</el-button>
+                    @click="dialogEdit = false">{{ $t('CLOSE') }}</button>
+                <button type="button" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1"
+                    :disabled="saving" :aria-busy="saving" @click="saveNode">
+                    <span v-if="saving" class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                    {{ $t('SAVE') }}
+                </button>
             </template>
         </el-dialog>
         <el-dialog
@@ -111,6 +110,7 @@
             :show-close="!saving"
             :destroy-on-close="true"
             class="dialog-insert"
+            footer-class="d-flex justify-content-end gap-1"
             :title="$t('DB_INSERT_TITLE', table)"
             v-model="dialogInsert">
             <form ref="insertForm" class="form-insert" v-loading="saving" @submit.prevent="insertRecord">
@@ -121,26 +121,26 @@
                         <td class="text-truncate">
                             <span v-if="column.extra === 'auto_increment'">{{ $t('AUTO_INCREMENT') }}</span>
                             <span v-else-if="column.default === 'CURRENT_TIMESTAMP'">{{ $t('CURRENT_TIMESTAMP') }}</span>
-                            <input 
-                                class="m-0"
+                            <input
+                                class="form-control form-control-sm"
                                 type="text"
-                                v-else 
+                                v-else
                                 v-model="column.default"
+                                :aria-label="column.name"
                                 :name="column.name">
                         </td>
                     </tr>
                 </tbody></table>
             </form>
             <template #footer>
-                <el-button 
-                    size="small" 
+                <button type="button" class="btn btn-sm btn-secondary"
                     :disabled="saving"
-                    @click="dialogInsert = false">{{ $t('CLOSE') }}</el-button>
-                <el-button 
-                    size="small" 
-                    type="primary" 
-                    :loading="saving"
-                    @click="insertRecord">{{ $t('INSERT') }}</el-button>
+                    @click="dialogInsert = false">{{ $t('CLOSE') }}</button>
+                <button type="button" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1"
+                    :disabled="saving" :aria-busy="saving" @click="insertRecord">
+                    <span v-if="saving" class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                    {{ $t('INSERT') }}
+                </button>
             </template>
         </el-dialog>
         <el-dialog
@@ -151,6 +151,7 @@
             :show-close="!saving"
             :destroy-on-close="true"
             class="dialog-insert"
+            footer-class="d-flex justify-content-end gap-1"
             :title="$t('DB_DELETE_TITLE', table)"
             v-model="dialogDelete">
             <table class="w-100"><tbody>
@@ -160,15 +161,14 @@
                 </tr>
             </tbody></table>
             <template #footer>
-                <el-button 
-                    size="small" 
+                <button type="button" class="btn btn-sm btn-secondary"
                     :disabled="saving"
-                    @click="dialogDelete = false">{{ $t('CLOSE') }}</el-button>
-                <el-button 
-                    size="small" 
-                    type="primary" 
-                    :loading="saving"
-                    @click="deleteRecord">{{ $t('DELETE') }}</el-button>
+                    @click="dialogDelete = false">{{ $t('CLOSE') }}</button>
+                <button type="button" class="btn btn-sm btn-danger d-inline-flex align-items-center gap-1"
+                    :disabled="saving" :aria-busy="saving" @click="deleteRecord">
+                    <span v-if="saving" class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                    {{ $t('DELETE') }}
+                </button>
             </template>
         </el-dialog>
     </div>
@@ -430,11 +430,15 @@ export default {
     .d-content-header {
         min-height: 38px;
 
-        .filter-col > .el-select {
-            width: 120px;
+        .filter-col > .form-select {
+            // Atum's RTL stylesheet mirrors the arrow even inside an LTR dialog.
+            html[dir='rtl'] & {
+                padding-inline: .5rem 1.75rem;
+                background-position: right .5rem center;
+            }
         }
 
-        .filter-col > .el-input {
+        .filter-col > .filter-value {
             width: 150px;
         }
     }

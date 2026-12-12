@@ -9,7 +9,6 @@
  */
 
 use Joomla\Archive\Archive;
-use Joomla\Archive\Zip;
 use Joomla\CMS\Factory;
 use Joomla\Filesystem\File;
 use Joomla\Filesystem\Folder;
@@ -289,21 +288,84 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
         $path = $paths->existing($this->input->getString('path', ''));
         $directory = dirname($path);
         $name = pathinfo($path, PATHINFO_FILENAME);
-        $items = array();
 
-        foreach (is_dir($path) ? $paths->tree($path) : array($path) as $entry) {
-            if (is_file($entry)) {
-                $content = file_get_contents($entry);
+        if (!class_exists(ZipArchive::class)) {
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ARCHIVE_ZIP_REQUIRED');
+        }
 
-                if ($content === false) {
-                    throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_COMPRESS_READ');
-                }
+        $temporary = @tempnam($directory, '.ffexplorer-zip-');
+        try {
+            // tempnam can fall back to the system temp directory.
+            if ($temporary === false || realpath(dirname($temporary)) !== realpath($directory)) {
+                throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ARCHIVE_DESTINATION');
+            }
 
-                $itemName = substr($entry, strlen(rtrim($directory, DIRECTORY_SEPARATOR)) + 1);
-                $items[] = array('name' => str_replace(DIRECTORY_SEPARATOR, '/', $itemName), 'data' => $content);
+            $this->writeArchive($paths, $path, $temporary);
+            $this->publishArchive($paths, $directory, $name, $temporary);
+        } finally {
+            if ($temporary !== false && is_file($temporary)) {
+                @unlink($temporary);
             }
         }
 
+        $this->response('success', true);
+    }
+
+    private function writeArchive(FfexplorerPaths $paths, string $source, string $temporary): void
+    {
+        $archive = new ZipArchive();
+        if (@$archive->open($temporary, ZipArchive::OVERWRITE) !== true) {
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ARCHIVE_DESTINATION');
+        }
+
+        try {
+            $this->addArchiveEntry($archive, $source, basename($source));
+            if (is_dir($source)) {
+                $offset = strlen(rtrim(dirname($source), DIRECTORY_SEPARATOR)) + 1;
+                foreach ($paths->tree($source) as $entry) {
+                    $name = str_replace(DIRECTORY_SEPARATOR, '/', substr($entry, $offset));
+                    $this->addArchiveEntry($archive, $entry, $name);
+                }
+            }
+        } catch (Throwable $error) {
+            // Discard queued entries when adding them fails before close().
+            $archive->unchangeAll();
+            @$archive->close();
+            throw $error;
+        }
+
+        // PHP releases the archive handle even when close() fails.
+        if (!@$archive->close()) {
+            $status = $archive->status;
+            $this->logError(sprintf(
+                'ZIP close failed (ZIP error %d, system error %d) %s',
+                $status,
+                $archive->statusSys,
+                $archive->getStatusString()
+            ));
+
+            $message = match ($status) {
+                ZipArchive::ER_NOENT, ZipArchive::ER_OPEN, ZipArchive::ER_READ, ZipArchive::ER_EOF => 'COM_FFEXPLORER_ERROR_COMPRESS_READ',
+                ZipArchive::ER_TMPOPEN, ZipArchive::ER_WRITE, ZipArchive::ER_RENAME => 'COM_FFEXPLORER_ERROR_ARCHIVE_DESTINATION',
+                default => 'COM_FFEXPLORER_ERROR_ARCHIVE_CREATE',
+            };
+            throw new FfexplorerRequestException($message, 500);
+        }
+    }
+
+    private function addArchiveEntry(ZipArchive $archive, string $entry, string $name): void
+    {
+        if (is_dir($entry)) {
+            if (!$archive->addEmptyDir($name)) {
+                throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ARCHIVE_CREATE');
+            }
+        } elseif (!is_file($entry) || !is_readable($entry) || !@$archive->addFile($entry, $name)) {
+            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_COMPRESS_READ');
+        }
+    }
+
+    private function publishArchive(FfexplorerPaths $paths, string $directory, string $name, string $temporary): void
+    {
         for ($index = 0; $index < 100; ++$index) {
             $suffix = $index === 0 ? '' : '(' . $index . ')';
             $target = $paths->child($directory, $name . $suffix . '.zip');
@@ -314,20 +376,18 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
 
             $reservation = @fopen($target, 'xb');
             if ($reservation === false) {
-                continue;
+                if (file_exists($target)) {
+                    continue;
+                }
+                throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ARCHIVE_DESTINATION');
             }
 
             fclose($reservation);
-            try {
-                if (!(new Zip())->create($target, $items)) {
-                    throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ARCHIVE_CREATE');
-                }
-            } catch (Throwable $error) {
-                unlink($target);
-                throw $error;
+            if (!@rename($temporary, $target)) {
+                @unlink($target);
+                throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ARCHIVE_DESTINATION');
             }
 
-            $this->response('success', true);
             return;
         }
 

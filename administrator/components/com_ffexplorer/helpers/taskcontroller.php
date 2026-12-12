@@ -18,9 +18,18 @@ abstract class FfexplorerTaskController extends BaseController
         } catch (FfexplorerRequestException $error) {
             $this->response('error', Text::_($error->getMessage()), $error->getCode());
         } catch (Throwable $error) {
-            Log::addLogger(array('text_file' => 'com_ffexplorer.errors.php'), Log::ERROR, array('com_ffexplorer'));
-            Log::add($error->getMessage(), Log::ERROR, 'com_ffexplorer');
+            $this->logError($error->getMessage());
             $this->response('error', Text::_('COM_FFEXPLORER_ERROR_OPERATION_FAILED'), 500);
+        }
+    }
+
+    protected function logError(string $message): void
+    {
+        try {
+            Log::addLogger(array('text_file' => 'com_ffexplorer.errors.php'), Log::ERROR, array('com_ffexplorer'));
+            Log::add($message, Log::ERROR, 'com_ffexplorer');
+        } catch (Throwable) {
+            error_log('com_ffexplorer ' . $message);
         }
     }
 

@@ -1,15 +1,47 @@
 <template>
     <div class="ffexplorer-app">
-        <el-button v-if="permissions.filesRead" :disabled="!fileRootLabel" type="primary" @click="explorerDialog = true">
-            <template #icon><Folder /></template>
-            {{ $t('FILE_MANAGER') }}
-        </el-button>
-        <el-button v-if="permissions.databaseRead" type="primary" @click="databaseDialog = true">
-            <template #icon><Coin /></template>
-            {{ $t('DATABASE') }}
-        </el-button>
+        <div class="d-flex flex-wrap gap-2">
+            <button v-if="permissions.filesRead" type="button" class="btn btn-primary d-inline-flex align-items-center gap-2"
+                :disabled="!fileRootLabel" @click="explorerDialog = true">
+                <span class="icon-folder icon-fw" aria-hidden="true"></span>
+                {{ $t('FILE_MANAGER') }}
+            </button>
+            <button v-if="permissions.databaseRead" type="button" class="btn btn-primary d-inline-flex align-items-center gap-2"
+                @click="databaseDialog = true">
+                <span class="icon-database icon-fw" aria-hidden="true"></span>
+                {{ $t('DATABASE') }}
+            </button>
+        </div>
         <p v-if="!permissions.filesRead && !permissions.databaseRead">{{ $t('NO_ACCESS') }}</p>
         <p v-if="permissions.filesRead && !fileRootLabel">{{ $t('ROOT_UNAVAILABLE') }}</p>
+        <section v-if="(permissions.filesRead && fileRootLabel) || permissions.databaseRead"
+            class="card mt-3" :dir="isPersian ? 'rtl' : 'ltr'" aria-labelledby="ffexplorer-guide-title">
+            <div class="card-body">
+                <h2 id="ffexplorer-guide-title" class="h5 mb-3">{{ $t('HELP_TITLE') }}</h2>
+                <div class="row row-cols-1 row-cols-lg-2 g-3">
+                    <div v-if="permissions.filesRead && fileRootLabel" class="col">
+                        <h3 class="h6">{{ $t('FILE_MANAGER') }}</h3>
+                        <ul class="d-grid gap-2 mb-0">
+                            <li><kbd dir="ltr">Enter</kbd> {{ $t('HELP_FILE_OPEN') }}</li>
+                            <li><kbd dir="ltr">Shift + F10</kbd> {{ $t('HELP_FILE_MENU') }}</li>
+                            <li v-if="permissions.filesWrite">
+                                <span class="d-inline-flex align-items-center gap-1" dir="ltr">
+                                    <kbd>Ctrl + S</kbd><span>/</span><kbd>⌘ + S</kbd>
+                                </span>
+                                {{ $t('HELP_FILE_SAVE') }}
+                            </li>
+                        </ul>
+                    </div>
+                    <div v-if="permissions.databaseRead" class="col">
+                        <h3 class="h6">{{ $t('DATABASE') }}</h3>
+                        <ul class="d-grid gap-2 mb-0">
+                            <li>{{ $t('HELP_DB_FILTER') }}</li>
+                            <li v-if="permissions.databaseWrite">{{ $t('HELP_DB_EDIT') }}</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
         <el-dialog
             v-if="permissions.filesRead && fileRootLabel"
             v-model="explorerDialog"
@@ -42,17 +74,17 @@
 </template>
 
 <script>
-import { Coin, Folder } from '@element-plus/icons-vue';
 import EApp from './components/EApp.vue';
 import DApp from './components/DApp.vue';
 
 export default {
-    components: { Coin, Folder, EApp, DApp },
+    components: { EApp, DApp },
 
     data() {
         return {
             permissions: FF_EXPLORER_DATA.permissions,
             fileRootLabel: FF_EXPLORER_DATA.fileRootLabel,
+            isPersian: FF_EXPLORER_DATA.locale === 'fa-IR',
             explorerDialog: false,
             databaseDialog: false,
         };
