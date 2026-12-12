@@ -25,5 +25,13 @@ FF Explore now supports editing database
 
 **To edit a column: double click on it**
 
+File and database changes require a Joomla Super User. To grant read-only access, enable component access and the relevant read permission in FF Explorer Options. Record edits and deletions require a primary key.
+
+A Super User can set **Root folder path** in the **File Manager** tab of FF Explorer Options. Enter a path relative to Joomla, such as `images/uploads` or `..` for the parent folder, or enter an absolute local path. Leave the setting empty to use the Joomla root. File Manager permissions apply to the selected folder and its descendants.
+
+## Build the installation package
+
+Run `npm ci` and `npm run build` in `administrator/components/com_ffexplorer/assets/explorer`. Then run `php build/build.php` from the repository root with the PHP ZIP extension enabled. The installer is written to `build/ffexplorer.zip`.
+
 ## Like my work?
 [![ko-fi](https://www.ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/I3I71FSC5)

@@ -6,10 +6,14 @@
                 <div class="header-toolbar-col" style="margin-right: 10px; flex-grow: 1;">
                     <el-button 
                         size="small"
+                        v-if="databaseWrite"
+                        :disabled="!canInsert || loading || saving"
                         type="success"
                         @click="openDialogInsert">Insert</el-button>
                     <el-button 
                         size="small" 
+                        v-if="databaseWrite"
+                        :disabled="!canModifySelection || saving"
                         type="danger"
                         @click="openDialogDelete">Delete</el-button>
                 </div>
@@ -45,14 +49,13 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <tr v-for="(item, row) in items" 
+                    <tr v-for="(item, row) in items"
                         :key="row" 
-                        :class="{selected: activeRow === row}"
-                        @click="selectRow(row)">
-                        <td v-for="(value, column) in item" 
-                            :key="column"
-                            :class="{selected: activeNode === (row + column + '')}"
-                            @click="selectNode(row + column + '', item, column)">{{value ? ('' + value).substring(0, 100) : ''}}</td>
+                        :class="{selected: activeRow === row}">
+                        <td v-for="column in columns"
+                            :key="column.name"
+                            :class="{selected: activeRow === row && activeColumn === column.name}"
+                            @click="selectNode(row, column.name)">{{formatCell(item[column.name])}}</td>
                     </tr>
                 </tbody>
             </table>
@@ -62,7 +65,7 @@
                 layout="jumper, prev, pager, next"
                 :page-size="50"
                 :hide-on-single-page="true"
-                :current-page.sync="currentPage"
+                :current-page="currentPage"
                 :total="total"
                 @current-change="changePage">
             </el-pagination>
@@ -146,7 +149,7 @@
             <table>
                 <tr v-for="(value, key) in activeItem" :key="key">
                     <th>{{key}}</th>
-                    <td>{{value ? ('' + value).substring(0, 100) : ''}}</td>
+                    <td>{{formatCell(value)}}</td>
                 </tr>
             </table>
             <span slot="footer" class="dialog-footer">
@@ -165,23 +168,26 @@
 </template>
 
 <script>
-import Vue from 'vue';
 import debounce from 'lodash/debounce';
 
 export default {
     data() {
         return {
-            loading: false,
+            databaseWrite: FF_EXPLORER_DATA.permissions.databaseWrite,
             columns: [],
             cloneColumns: [],
-            total: 0,
             items: [],
+            recordKeys: [],
+            loadedTable: '',
+            requestId: 0,
+            canEditRows: false,
+            canInsert: false,
+            total: 0,
             height: '0px',
+            loading: false,
             currentPage: 1,
-            activeNode: '',
             activeColumn: '',
             activeRow: -1,
-            activeItem: {},
             dialogValue: '',
             dialogEdit: false,
             saving: false,
@@ -190,17 +196,18 @@ export default {
             filterCol: '',
             filterValue: '',
             filterMethod: 'equal',
-        }
+            appliedFilter: {},
+        };
     },
 
     mounted() {
-        setTimeout(() => {
-            this.setContentHeight();
-        });
+        this.setContentHeight();
+        jQuery(window).on('resize.ffexplorer', this.setContentHeight);
+    },
 
-        jQuery(window).on('resize.ffexplorer', () => {
-            this.setContentHeight();
-        });
+    beforeDestroy() {
+        jQuery(window).off('resize.ffexplorer', this.setContentHeight);
+        this.setContentHeight.cancel();
     },
 
     computed: {
@@ -209,256 +216,213 @@ export default {
         },
 
         filterColumns() {
-            return this.columns.map(col => col.name);
+            return this.columns.map(column => column.name);
+        },
+
+        activeItem() {
+            return this.items[this.activeRow] || {};
+        },
+
+        canModifySelection() {
+            return this.databaseWrite && this.canEditRows && !this.loading &&
+                this.loadedTable === this.table && typeof this.recordKeys[this.activeRow] === 'string';
         },
     },
 
     watch: {
-        table(name) {
-            this.currentPage = 1;
-
-            this.resetFilter();
-            this.resetActiveNode();
-            this.initTable(name);
-            this.resetScrollPosition();
+        table() {
+            this.loadedTable = '';
+            this.columns = [];
+            this.items = [];
+            this.recordKeys = [];
+            this.total = 0;
+            this.canInsert = false;
+            this.canEditRows = false;
+            this.dialogInsert = false;
+            this.clearFilter();
         },
     },
 
     methods: {
         clearFilter() {
+            this.filterCol = '';
+            this.filterValue = '';
+            this.filterMethod = 'equal';
+            this.doFilter();
+        },
+
+        doFilter() {
+            const { filterCol, filterValue, filterMethod } = this;
+            this.appliedFilter = { filterCol, filterValue, filterMethod };
             this.currentPage = 1;
-            this.resetActiveNode();
-            this.resetFilter();
             this.resetScrollPosition();
             this.initTable();
         },
 
-        doFilter() {
-            this.currentPage = 1;
-            this.initTable();
-        },
-
         openDialogDelete() {
-            if (this.activeRow === -1) {
-                return alert('You need select a record to delete');
+            if (this.canModifySelection && !this.saving) {
+                this.dialogDelete = true;
             }
-
-            this.dialogDelete = true;
         },
 
         deleteRecord() {
-            this.saving = true;
-
-            const cols = this.getConditionColumns();
-            const condition = {};
-            cols.forEach(col => {
-                condition[col] = this.activeItem[col]
-            });
-
-            this.$ajax({
-                task: 'db.deleteRecord',
-                table: this.table,
-                condition: JSON.stringify(condition),
-            })
-            .then(res => {
-                if (res.error) {
-                    return alert(res.error);
-                }
-
-                if (res.success) {
-                    this.resetActiveNode();
-
-                    this.$message({
-                        type: 'success',
-                        message: 'delete succesfully'
-                    });
-                    return this.initTable(this.table, this.currentPage);
-                }
-            })
-            .catch(error => {
-                alert('delete error');
-            })
-            .finally(() => {
-                this.saving = false;
-                this.dialogDelete = false;
-            });
+            if (this.dialogDelete && this.canModifySelection) {
+                this.mutate('db.deleteRecord', {
+                    recordKey: this.recordKeys[this.activeRow],
+                }, 'Record deleted.');
+            }
         },
 
         openDialogInsert() {
-            Vue.set(this, 'cloneColumns', JSON.parse(JSON.stringify(this.columns)));
-            this.dialogInsert = true;
+            if (this.databaseWrite && this.canInsert && !this.loading && !this.saving) {
+                this.cloneColumns = this.columns.map(column => ({ ...column }));
+                this.dialogInsert = true;
+            }
         },
-        
+
         insertRecord() {
-            this.saving = true;
-
-            const data = jQuery('form.form-insert').serializeArray();
-
-            this.$ajax({
-                task: 'db.insertRecord',
-                table: this.table,
-                data: JSON.stringify(data),
-            })
-            .then(res => {
-                if (res.error) {
-                    return alert(res.error);
-                }
-
-                if (res.success) {
-                    this.$message({
-                        type: 'success',
-                        message: 'insert succesfully'
-                    });
-                    return this.initTable(this.table, this.currentPage);
-                }
-            })
-            .catch(error => {
-                alert('insert error');
-            })
-            .finally(() => {
-                this.saving = false;
-                this.dialogInsert = false;
-            });
+            if (this.dialogInsert && this.databaseWrite && this.canInsert && !this.loading) {
+                const data = jQuery('form.form-insert').serializeArray();
+                this.mutate('db.insertRecord', { data: JSON.stringify(data) }, 'Record inserted.');
+            }
         },
 
         saveNode() {
-            this.saving = true;
-
-            const cols = this.getConditionColumns();
-            const condition = {};
-            cols.forEach(col => {
-                condition[col] = this.activeItem[col];
-            });
-
-            this.$ajax({
-                task: 'db.saveNode',
-                table: this.table,
-                condition: JSON.stringify(condition),
-                column: this.activeColumn,
-                value: this.dialogValue,
-            })
-            .then(res => {
-                if (res.error) {
-                    return alert(res.error);
-                }
-
-                this.$message({
-                    type: 'success',
-                    message: 'Save successfully',
-                });
-
-                return this.initTable(this.table, this.currentPage);
-            })
-            .catch(error => {
-                alert('save error');
-            })
-            .finally(() => {
-                this.saving = false;
-            });
+            if (this.dialogEdit && this.canModifySelection) {
+                this.mutate('db.saveNode', {
+                    recordKey: this.recordKeys[this.activeRow],
+                    column: this.activeColumn,
+                    value: this.dialogValue,
+                }, 'Record saved.');
+            }
         },
 
-        getConditionColumns() {
-            const priCols = this.columns.filter(col => {
-                return col.key === 'PRI';
-            })
-            .map(col => {
-                return col.name;
-            });
+        async mutate(task, data, message) {
+            if (this.saving || this.loadedTable !== this.table) {
+                return;
+            }
 
-            if (priCols.length) {
-                return priCols;
-            } else {
-                return this.columns.map(col => col.name);
+            const table = this.table;
+            this.saving = true;
+
+            try {
+                const response = await this.$ajax({ task, table, ...data });
+
+                if (!response.success) {
+                    alert(response.error || 'The database operation failed.');
+                    return;
+                }
+
+                this.$message({ type: 'success', message });
+
+                if (table === this.table) {
+                    this.dialogInsert = false;
+                    await this.initTable();
+                }
+            } catch {
+                alert('The database operation failed.');
+            } finally {
+                this.saving = false;
             }
         },
 
         resetActiveNode() {
-            this.activeNode = '';
-            this.activeColumn = '';
             this.activeRow = -1;
-            Vue.set(this, 'activeItem', {});
-        },
-
-        resetFilter() {
-            this.filterCol = '';
-            this.filterValue = '';
-            this.filterMethod = 'equal';
+            this.activeColumn = '';
+            this.dialogValue = '';
+            this.dialogEdit = false;
+            this.dialogDelete = false;
         },
 
         changePage(page) {
-            this.resetActiveNode();
-            this.initTable(this.table, page).then(() => {
+            if (this.currentPage !== page) {
+                this.currentPage = page;
                 this.resetScrollPosition();
-            });
+                this.initTable();
+            }
         },
 
-        selectRow(row) {
+        selectNode(row, column) {
+            if (this.loading || this.saving || this.loadedTable !== this.table) {
+                return;
+            }
+
+            const sameCell = this.activeRow === row && this.activeColumn === column;
             this.activeRow = row;
-        },
+            this.activeColumn = column;
 
-        selectNode(nodeId, item, column) {
-            if (this.activeNode !== nodeId) {
-                this.activeNode = nodeId;
-                this.activeColumn = column;
-                this.dialogValue = item[column];
-                Vue.set(this, 'activeItem', item);
-            } else {
+            if (sameCell && this.canModifySelection) {
+                const value = this.activeItem[column];
+                this.dialogValue = value === null ? '' : String(value);
                 this.dialogEdit = true;
             }
         },
 
-        setContentHeight: debounce(function() {
-            const $ = jQuery;
-            const wHeight = $(window).height();
-            if ($('.d-content-inner').length) {
-                this.height = (wHeight - $('.d-content-inner').offset().top - 50) + 'px';
+        formatCell(value) {
+            return value === null || value === undefined ? '' : String(value).substring(0, 100);
+        },
+
+        setContentHeight: debounce(function () {
+            const $inner = jQuery(this.$el).find('.d-content-inner');
+            if ($inner.length) {
+                this.height = (jQuery(window).height() - $inner.offset().top - 50) + 'px';
             }
         }, 100),
 
-        initTable(name, page) {
-            return new Promise((resolve, reject) => {
-                name = name ? name : this.table;
-                page = page ? page : 1;
+        async initTable() {
+            const table = this.table;
+            const request = ++this.requestId;
+            this.resetActiveNode();
 
-                this.loading = true;
-                const {filterCol, filterValue, filterMethod} = this;
-                this.$ajax({
+            if (!table) {
+                this.loading = false;
+                return;
+            }
+
+            this.loading = true;
+            this.loadedTable = '';
+            const isCurrent = () => request === this.requestId && table === this.table;
+
+            try {
+                const response = await this.$ajax({
                     task: 'db.initTable',
-                    name,
-                    page,
-                    filterCol,
-                    filterValue,
-                    filterMethod,
-                })
-                .then(res => {
-                    if (res.error) {
-                        return alert(res.error);
-                    }
-
-                    if (res.data) {
-                        this.total = +res.data.total;
-                        Vue.set(this, 'columns', res.data.columns);
-                        Vue.set(this, 'items', res.data.items);
-                        this.setContentHeight();
-                    }
-                })
-                .catch(error => {
-                    alert('init table error');
-                })
-                .finally(() => {
-                    this.loading = false;
-                    resolve();
+                    name: table,
+                    page: this.currentPage,
+                    ...this.appliedFilter,
                 });
-            });
+
+                if (!isCurrent()) {
+                    return;
+                }
+
+                if (!response.data) {
+                    alert(response.error || 'Could not load the table.');
+                    return;
+                }
+
+                const { columns, total, items, page, recordKeys, canEditRows, canInsert } = response.data;
+                Object.assign(this, { columns, total, items, recordKeys, canEditRows, canInsert });
+                this.currentPage = page;
+                this.loadedTable = table;
+                this.setContentHeight();
+            } catch {
+                if (isCurrent()) {
+                    alert('Could not load the table.');
+                }
+            } finally {
+                if (isCurrent()) {
+                    this.loading = false;
+                }
+            }
         },
 
         resetScrollPosition() {
-            const $inner = this.$el.querySelector('.d-content-inner');
-            $inner.scrollTop = 0;
-            $inner.scrollLeft = 0;
-        }
+            const scroll = this.$el.querySelector('.d-content-inner');
+            scroll.scrollTop = 0;
+            scroll.scrollLeft = 0;
+        },
     },
-}
+};
 </script>
 
 <style lang="scss">

@@ -3,5 +3,7 @@
 	<section name="component">
 		<action name="core.admin" title="JACTION_ADMIN" description="JACTION_ADMIN_COMPONENT_DESC" />
 		<action name="core.manage" title="JACTION_MANAGE" description="JACTION_MANAGE_COMPONENT_DESC" />
+		<action name="files.read" title="COM_FFEXPLORER_FILES_READ" description="COM_FFEXPLORER_FILES_READ_DESC" />
+		<action name="database.read" title="COM_FFEXPLORER_DATABASE_READ" description="COM_FFEXPLORER_DATABASE_READ_DESC" />
 	</section>
 </access>

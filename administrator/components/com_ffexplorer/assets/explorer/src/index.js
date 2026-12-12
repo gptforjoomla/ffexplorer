@@ -58,7 +58,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 resolve(response);
             })
             .fail(error => {
-                reject(error);
+                if (error.responseJSON && error.responseJSON.error) {
+                    resolve(error.responseJSON);
+                } else {
+                    reject(error);
+                }
             });
         });
     }

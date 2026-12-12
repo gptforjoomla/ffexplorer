@@ -53,9 +53,7 @@ export default {
                 
                 const sizes = res.data.map(item => +item.size);
 
-                this.maxSize = sizes.reduce((a, b) => {
-                    return Math.max(a, b);
-                });
+                this.maxSize = sizes.reduce((a, b) => Math.max(a, b), 0);
             }
         });
     },

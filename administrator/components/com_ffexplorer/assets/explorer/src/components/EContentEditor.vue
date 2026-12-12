@@ -176,7 +176,7 @@ export default {
 
                 this.getFileContent(path).then(res => {
                     _data.status = 'normal';
-                    _data.readOnly = false;
+                    _data.readOnly = !FF_EXPLORER_DATA.permissions.filesWrite;
                     _data.model = monaco.editor.createModel(res.content, language);
                     _data.model.onDidChangeContent(() => {
                         if (_data.status === 'saving') {

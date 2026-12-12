@@ -1,8 +1,11 @@
 <template>
     <div class="ffexplorer-app">
-        <el-button type="primary" icon="el-icon-folder" @click="setApp('explorer')">File Manager</el-button>
-        <el-button type="primary" icon="el-icon-coin" @click="setApp('database')">Database</el-button>
+        <el-button v-if="permissions.filesRead" :disabled="!fileRootLabel" type="primary" icon="el-icon-folder" @click="setApp('explorer')">File Manager</el-button>
+        <el-button v-if="permissions.databaseRead" type="primary" icon="el-icon-coin" @click="setApp('database')">Database</el-button>
+        <p v-if="!permissions.filesRead && !permissions.databaseRead">You do not have permission to browse files or database tables.</p>
+        <p v-if="permissions.filesRead && !fileRootLabel">The File Manager root is unavailable. Check the component options.</p>
         <el-dialog
+            v-if="permissions.filesRead && fileRootLabel"
             width="99%"
             class="ffexplorer-dialog explorer-app-dialog"
             :close-on-click-modal="false"
@@ -14,6 +17,7 @@
             <EApp v-show="app === 'explorer'"/>
         </el-dialog>
         <el-dialog
+            v-if="permissions.databaseRead"
             width="99%"
             class="ffexplorer-dialog database-app-dialog"
             :close-on-click-modal="false"
@@ -39,6 +43,8 @@ export default {
 
     data() {
         return {
+            permissions: FF_EXPLORER_DATA.permissions,
+            fileRootLabel: FF_EXPLORER_DATA.fileRootLabel,
             explorerDialog: false,
             databaseDialog: false,
         }

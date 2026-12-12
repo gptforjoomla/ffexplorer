@@ -6,7 +6,7 @@
     <copyright>https://github.com/trananhmanh89/ffexplorer</copyright>
     <license>GPL v2</license>
     <authorUrl>https://github.com/trananhmanh89/ffexplorer</authorUrl>
-    <version>1.0.9</version>
+    <version>1.0.10</version>
 	<description>FF Explorer</description>
 
 	<updateservers>
@@ -21,6 +21,7 @@
 			<filename>config.xml</filename>
 			<folder>assets</folder>
 			<folder>controllers</folder>
+			<folder>helpers</folder>
 			<folder>views</folder>
 		</files>
 		<menu link="index.php?option=com_ffexplorer">COM_FFEXPLORER_MENU</menu>

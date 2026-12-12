@@ -1,225 +1,276 @@
 <?php
 
 use Joomla\CMS\Factory;
-use Joomla\CMS\MVC\Controller\BaseController;
 
 defined('_JEXEC') or die('Restricted access');
 
-class FfexplorerControllerDb extends BaseController
+require_once __DIR__ . '/../helpers/taskcontroller.php';
+
+class FfexplorerControllerDb extends FfexplorerTaskController
 {
-    public function deleteRecord()
+    public function tableList()
     {
-        $this->checkToken();
+        $db = $this->database();
+        $prefix = Factory::getConfig()->get('dbprefix');
+        $quotedPrefix = $db->quote($prefix);
+        $schema = $db->quote(Factory::getConfig()->get('db'));
 
-        $table = $this->input->get('table');
-        $condition = @json_decode($this->input->get('condition', '', 'raw'));
-
-        if (!$table) {
-            $this->response('error', 'Table is empty');
-        }
-
-        if (!$condition) {
-            $this->response('error', 'Condition is empty');
-        }
-
-        $db = Factory::getDbo();
-        $query = $db->getQuery(true)->delete($db->qn($table));
-
-        foreach ($condition as $k => $v) {
-            $query->where($db->qn($k) . '=' . $db->q($v));
-        }
-
-        try {
-            $db->setQuery($query, 0, 1)->execute();
-            $this->response('success', true);
-        } catch (Exception $e) {
-            $this->response('error', $e->getMessage());
-        }
+        $query = "SELECT TABLE_NAME AS name, COALESCE(DATA_LENGTH + INDEX_LENGTH, 0) AS size
+            FROM information_schema.TABLES
+            WHERE TABLE_SCHEMA = $schema AND BINARY LEFT(TABLE_NAME, CHAR_LENGTH($quotedPrefix)) = $quotedPrefix
+            ORDER BY TABLE_NAME";
+        $this->response('data', $db->setQuery($query)->loadObjectList());
     }
 
-    public function insertRecord()
+    public function initTable()
     {
-        $this->checkToken();
+        $db = $this->database();
+        $table = $this->table($db, $this->input->getString('name', ''));
+        $columnNames = array_map(function ($column) {
+            return $this->columnName($column->name);
+        }, $table['columns']);
 
-        $data = @json_decode($this->input->get('data', '', 'raw'));
-        if (!$data || !is_array($data)) {
-            $this->response('error', 'data missing');
+        $query = $db->getQuery(true)->from($db->quoteName($table['name']));
+        $this->filter($db, $query, $table['columns']);
+
+        $countQuery = clone $query;
+        $total = (int) $db->setQuery($countQuery->select('COUNT(*)'))->loadResult();
+        $limit = 50;
+        $lastPage = max(1, (int) ceil($total / $limit));
+        $page = max(1, min($lastPage, $this->input->getInt('page', 1)));
+        $query->select($columnNames);
+
+        $keyAlias = '__ffexplorer_key';
+        $columnsByLowerName = array_change_key_case($table['columns'], CASE_LOWER);
+        while (isset($columnsByLowerName[$keyAlias])) {
+            $keyAlias .= '_';
         }
 
-        $table = $this->input->get('table');
-        if (!$table) {
-            $this->response('error', 'table missing');
+        if ($table['key']) {
+            $keyParts = array();
+            foreach ($table['key'] as $name) {
+                $column = $this->columnName($name);
+                $keyParts[] = "HEX(CAST($column AS BINARY))";
+                $query->order($column);
+            }
+
+            $query->select("CONCAT_WS(',', " . implode(', ', $keyParts) . ') AS ' . $db->quoteName($keyAlias));
         }
 
-        $db = Factory::getDbo();
-        $columns = array();
-        $values = array();
-        foreach ($data as $item) {
-            $columns[] = $item->name;
-            $values[] = $db->q($item->value);
+        $items = $db->setQuery($query, ($page - 1) * $limit, $limit)->loadObjectList();
+        $recordKeys = array();
+        foreach ($items as $item) {
+            if ($table['key']) {
+                $recordKeys[] = $item->$keyAlias;
+                unset($item->$keyAlias);
+            }
+            foreach ($item as $column => $value) {
+                if (is_int($value) && ($value > 9007199254740991 || $value < -9007199254740991)) {
+                    $item->$column = (string) $value;
+                }
+            }
         }
 
-        $query = $db->getQuery(true)
-            ->insert($db->qn($table))
-            ->columns($db->qn($columns))
-            ->values(implode(',', $values));
+        $this->response('data', array(
+            'columns' => array_values($table['columns']),
+            'total' => $total,
+            'items' => $items,
+            'page' => $page,
+            'recordKeys' => $recordKeys,
+            'canInsert' => $table['isBaseTable'],
+            'canEditRows' => $table['isBaseTable'] && (bool) $table['key'],
+        ));
+    }
 
-        try {
-            $db->setQuery($query)->execute();
-            $this->response('success', true);
-        } catch (Exception $e) {
-            $this->response('error', $e->getMessage());
+    public function deleteRecord()
+    {
+        $db = $this->database(true);
+        $table = $this->table($db, $this->input->getString('table', ''));
+        $query = $db->getQuery(true)->delete($db->quoteName($table['name']));
+        $this->whereRecord($db, $query, $table);
+
+        $db->setQuery($query)->execute();
+        if ((int) $db->getAffectedRows() !== 1) {
+            throw new FfexplorerRequestException('The selected record no longer exists.', 409);
         }
+
+        $this->response('success', true);
     }
 
     public function saveNode()
     {
-        $this->checkToken();
-
-        $table = $this->input->get('table');
-        $condition = @json_decode($this->input->get('condition', '', 'raw'));
-        $column = $this->input->get('column');
+        $db = $this->database(true);
+        $table = $this->table($db, $this->input->getString('table', ''));
+        $column = $this->input->getString('column', '');
         $value = $this->input->get('value', '', 'raw');
 
-        if (!$table || !$condition || !$column) {
-            $this->response('error', 'Input error');
+        if (!isset($table['columns'][$column]) || !is_string($value)) {
+            throw new FfexplorerRequestException('Invalid column or value.');
         }
 
-        $db = Factory::getDbo();
         $query = $db->getQuery(true)
-            ->update($db->qn($table))
-            ->set($db->qn($column) . '=' . $db->q($value));
+            ->update($db->quoteName($table['name']))
+            ->set($this->columnName($column) . ' = ' . $db->quote($value));
+        $this->whereRecord($db, $query, $table);
 
-        $where = array();
-        foreach ($condition as $k => $v) {
-            $where[] = $db->qn($k) . '=' . $db->q($v);
-        }
-        $query->where($where);
-
-        try {
-            $db->setQuery($query, 0, 1)->execute();
-            $this->response('success', true);
-        } catch (Exception $e) {
-            $this->response('error', $e->getMessage());
-        }
-    }
-    public function initTable()
-    {
-        $this->checkToken();
-
-        $name = $this->input->get('name');
-        if (!$name) {
-            $this->response('error', 'Table name is empty');
+        $db->setQuery($query)->execute();
+        if ((int) $db->getAffectedRows() !== 1) {
+            throw new FfexplorerRequestException('The record no longer exists or the value did not change.', 409);
         }
 
-        $page = $this->input->getInt('page', 1);
-        $page = $page ? $page : 1;
-
-        $dbName = Factory::getConfig()->get('db');
-        $db = Factory::getDbo();
-        $query = "SELECT COUNT(*)
-            FROM information_schema.tables
-            WHERE table_schema = '$dbName' 
-            AND table_name = '$name'";
-
-        $existed = $db->setQuery($query)->loadResult();
-        if (!$existed) {
-            $this->response('error', 'Table is not existed');
-        }
-
-        $query = "SELECT `COLUMN_NAME` AS `name`, 
-                        `COLUMN_KEY` AS `key`, 
-                        `COLUMN_DEFAULT` AS `default`, 
-                        `COLUMN_TYPE` AS `type`,
-                        `EXTRA` AS extra
-            FROM information_schema.`columns`
-            WHERE `table_schema` = '$dbName' AND `table_name` = '$name'";
-
-        $columns = $db->setQuery($query)->loadObjectList();
-
-        $query = $this->getListQuery($name)->select('COUNT(*)');
-        $total = $db->setQuery($query)->loadResult();
-
-        $cols = array_map(function ($col) {
-            return $col->name;
-        }, $columns);
-        $query = $this->getListQuery($name)->select($db->qn($cols));
-
-        $limit = 50;
-        $offset = $limit * ($page - 1);
-        $items = $db->setQuery($query, $offset, $limit)->loadObjectList();
-
-        $data = array(
-            'columns' => $columns,
-            'total' => $total,
-            'items' => $items,
-        );
-
-        $this->response('data', $data);
+        $this->response('success', true);
     }
 
-    protected function getListQuery($table)
+    public function insertRecord()
     {
-        $db = Factory::getDbo();
-        $query = $db->getQuery(true)->from($db->qn($table));
+        $db = $this->database(true);
+        $table = $this->table($db, $this->input->getString('table', ''));
+        $input = $this->input->get('data', '', 'raw');
+        $data = is_string($input) ? json_decode($input) : null;
 
-        $filterCol = $this->input->get('filterCol');
-        $filterValue = $this->input->get('filterValue', '', 'raw');
-        $filterMethod = $this->input->get('filterMethod', '', 'raw');
+        if (!$table['isBaseTable'] || !is_array($data) || !$data) {
+            throw new FfexplorerRequestException('A writable table and record fields are required.');
+        }
 
-        if ($filterCol && $filterMethod) {
-            switch ($filterMethod) {
-                case 'like_both':
-                    $query->where($db->qn($filterCol) . ' LIKE ' . $db->q('%' . $filterValue . '%'));
-                    break;
+        $values = array();
+        foreach ($data as $field) {
+            $name = $field->name ?? null;
+            $value = $field->value ?? null;
 
-                case 'like_start':
-                    $query->where($db->qn($filterCol) . ' LIKE ' . $db->q($filterValue . '%'));
-                    break;
-
-                case 'like_end':
-                    $query->where($db->qn($filterCol) . ' LIKE ' . $db->q('%' . $filterValue));
-                    break;
-
-                default:
-                    $query->where($db->qn($filterCol) . '=' . $db->q($filterValue));
-                    break;
+            if (!is_string($name) || !isset($table['columns'][$name]) || isset($values[$name]) || !is_string($value)) {
+                throw new FfexplorerRequestException('Invalid or duplicate record field.');
             }
+
+            $values[$name] = $db->quote($value);
         }
 
-        return $query;
+        $query = $db->getQuery(true)
+            ->insert($db->quoteName($table['name']))
+            ->columns(array_map(array($this, 'columnName'), array_keys($values)))
+            ->values(implode(', ', $values));
+        $db->setQuery($query)->execute();
+        $this->response('success', true);
     }
 
-    public function tableList()
+    private function database($write = false)
     {
-        $this->checkToken();
+        $this->authorize('database', $write);
+        $db = Factory::getDbo();
+
+        if ($db->getServerType() !== 'mysql') {
+            throw new FfexplorerRequestException('The database explorer requires MySQL or MariaDB.');
+        }
+
+        return $db;
+    }
+
+    private function table($db, $name)
+    {
         $config = Factory::getConfig();
-        $dbName = $config->get('db');
         $prefix = $config->get('dbprefix');
 
-        $db = Factory::getDbo();
-        $query = "SELECT TABLE_NAME AS `name`,
-                (DATA_LENGTH + INDEX_LENGTH) AS `size`
-            FROM information_schema.TABLES
-            WHERE TABLE_SCHEMA = '$dbName'
-            AND TABLE_NAME LIKE '$prefix%'
-            ORDER BY `name` ASC";
+        if ($name === '' || strpos($name, $prefix) !== 0) {
+            throw new FfexplorerRequestException('Table is outside the Joomla table prefix.', 403);
+        }
 
-        $list = $db->setQuery($query)->loadObjectList();
+        $schema = $db->quote($config->get('db'));
+        $quotedName = $db->quote($name);
+        $tableType = $db->setQuery("SELECT TABLE_TYPE FROM information_schema.TABLES
+            WHERE TABLE_SCHEMA = $schema AND BINARY TABLE_NAME = $quotedName")->loadResult();
 
-        $this->response('data', $list);
+        if (!$tableType) {
+            throw new FfexplorerRequestException('Table does not exist.', 404);
+        }
+
+        $columns = $db->setQuery("SELECT COLUMN_NAME AS name, COLUMN_KEY AS " . $db->quoteName('key') . ",
+                COLUMN_DEFAULT AS " . $db->quoteName('default') . ", COLUMN_TYPE AS type, EXTRA AS extra,
+                DATA_TYPE AS data_type, CHARACTER_SET_NAME AS charset, COLLATION_NAME AS collation_name
+            FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA = $schema AND BINARY TABLE_NAME = $quotedName
+            ORDER BY ORDINAL_POSITION")->loadObjectList('name');
+
+        $keyColumns = array();
+        $isBaseTable = $tableType === 'BASE TABLE';
+        if ($isBaseTable) {
+            foreach ($db->getTableKeys($name) as $key) {
+                if ($key->Key_name === 'PRIMARY') {
+                    $keyColumns[(int) $key->Seq_in_index] = $key->Column_name;
+                }
+            }
+            ksort($keyColumns, SORT_NUMERIC);
+        }
+
+        return array('name' => $name, 'columns' => $columns, 'key' => array_values($keyColumns), 'isBaseTable' => $isBaseTable);
     }
 
-    public function checkToken($method = 'post', $redirect = false)
+    private function whereRecord($db, $query, array $table)
     {
-        // sleep(3);
-        if (!parent::checkToken($method, $redirect)) {
-            $this->response('error', 'csrf token error');
+        $raw = $this->input->get('recordKey', null, 'raw');
+        $values = is_string($raw) ? explode(',', $raw) : array();
+
+        if (!$table['key'] || count($values) !== count($table['key'])) {
+            throw new FfexplorerRequestException('A complete primary key is required to modify one record.');
+        }
+
+        foreach ($table['key'] as $index => $name) {
+            if (!preg_match('/^(?:[0-9A-F]{2})*$/D', $values[$index])) {
+                throw new FfexplorerRequestException('Invalid record key.');
+            }
+
+            $column = $this->columnName($name);
+            $metadata = $table['columns'][$name];
+            $bytes = 'UNHEX(' . $db->quote($values[$index]) . ')';
+            $query->where("CAST($column AS BINARY) = $bytes");
+
+            // Retain an indexed predicate for common key types. The byte comparison preserves exact identity.
+            if (in_array($metadata->data_type, array('tinyint', 'smallint', 'mediumint', 'int', 'bigint'), true)) {
+                $numberType = strpos($metadata->type, 'unsigned') === false ? 'SIGNED' : 'UNSIGNED';
+                $query->where("$column = CAST($bytes AS $numberType)");
+            } elseif (in_array($metadata->data_type, array('char', 'varchar'), true)
+                && preg_match('/^[a-z0-9_]+$/D', $metadata->charset ?? '')
+                && preg_match('/^[a-z0-9_]+$/D', $metadata->collation_name ?? '')) {
+                $query->where("$column = (CONVERT($bytes USING {$metadata->charset}) COLLATE {$metadata->collation_name})");
+            } elseif (in_array($metadata->data_type, array('binary', 'varbinary'), true)) {
+                $query->where("$column = $bytes");
+            }
         }
     }
 
-    protected function response($type = 'success', $data = array())
+    private function filter($db, $query, array $columns)
     {
-        die(@json_encode(array($type => $data)));
+        $name = $this->input->getString('filterCol', '');
+        if ($name === '') {
+            return;
+        }
+
+        $value = $this->input->get('filterValue', '', 'raw');
+        $method = $this->input->getString('filterMethod', 'equal');
+        if (!isset($columns[$name]) || !is_string($value)) {
+            throw new FfexplorerRequestException('Invalid filter column or value.');
+        }
+
+        $column = $this->columnName($name);
+        switch ($method) {
+            case 'equal':
+                $query->where("$column = " . $db->quote($value));
+                break;
+            case 'like_both':
+                $query->where("$column LIKE " . $db->quote('%' . $value . '%'));
+                break;
+            case 'like_start':
+                $query->where("$column LIKE " . $db->quote($value . '%'));
+                break;
+            case 'like_end':
+                $query->where("$column LIKE " . $db->quote('%' . $value));
+                break;
+            default:
+                throw new FfexplorerRequestException('Invalid filter method.');
+        }
+    }
+
+    private function columnName($name)
+    {
+        // Column names come from table metadata and may contain a literal dot.
+        return '`' . str_replace('`', '``', $name) . '`';
     }
 }

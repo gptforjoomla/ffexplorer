@@ -8,22 +8,22 @@
             />
         </ul>
         <vue-context ref="menu" :close-on-scroll="true">
-            <li style="border-bottom: dashed 1px #ddd;" v-if="!isRoot" @click="compress">
+            <li style="border-bottom: dashed 1px #ddd;" v-if="canWrite && !isRoot" @click="compress">
                 <a>Compress to Zip</a>
             </li>
-            <li style="border-bottom: dashed 1px #ddd;" v-if="isArchive" @click="extract">
+            <li style="border-bottom: dashed 1px #ddd;" v-if="canWrite && isArchive" @click="extract">
                 <a>Extract to ...</a>
             </li>
-            <li v-if="contextItem.type === 'folder'" @click="newFile">
+            <li v-if="canWrite && contextItem.type === 'folder'" @click="newFile">
                 <a>New File</a>
             </li>
-            <li style="border-bottom: dashed 1px #ddd;" v-if="contextItem.type === 'folder'" @click="newFolder">
+            <li style="border-bottom: dashed 1px #ddd;" v-if="canWrite && contextItem.type === 'folder'" @click="newFolder">
                 <a>New Folder</a>
             </li>
-            <li v-if="contextItem.type === 'folder' && !isRoot" @click="delayCall('renameFolder')">
+            <li v-if="canWrite && contextItem.type === 'folder' && !isRoot" @click="delayCall('renameFolder')">
                 <a>Rename Folder</a>
             </li>
-            <li style="border-bottom: dashed 1px #ddd;" v-if="contextItem.type === 'folder' && !isRoot" @click="delayCall('deleteFolder')">
+            <li style="border-bottom: dashed 1px #ddd;" v-if="canWrite && contextItem.type === 'folder' && !isRoot" @click="delayCall('deleteFolder')">
                 <a>Delete Folder</a>
             </li>
             <li v-if="contextItem.type === 'file'" @click="delayCall('openFile')">
@@ -32,13 +32,13 @@
             <li style="border-bottom: dashed 1px #ddd;" v-if="contextItem.type === 'file'" @click="delayCall('download')">
                 <a>Download File</a>
             </li>
-            <li v-if="contextItem.type === 'file'" @click="delayCall('renameFile')">
+            <li v-if="canWrite && contextItem.type === 'file'" @click="delayCall('renameFile')">
                 <a>Rename File</a>
             </li>
-            <li style="border-bottom: dashed 1px #ddd;" v-if="contextItem.type === 'file'" @click="delayCall('deleteFile')">
+            <li style="border-bottom: dashed 1px #ddd;" v-if="canWrite && contextItem.type === 'file'" @click="delayCall('deleteFile')">
                 <a>Delete File</a>
             </li>
-            <li v-if="contextItem.type === 'folder'" @click="uploadDialog = true">
+            <li v-if="canWrite && contextItem.type === 'folder'" @click="uploadDialog = true">
                 <a>Upload Files</a>
             </li>
             <li style="border-bottom: dashed 1px #ddd;" v-if="contextItem.type === 'folder'" @click="refresh">
@@ -64,6 +64,7 @@
                 :action="uploadUrl"
                 :data="uploadData"
                 :on-success="onSuccessUpload"
+                :on-error="onUploadError"
                 :multiple="true">
                 <el-button size="small" type="primary">Click to upload</el-button>
                 <div slot="tip" class="el-upload__tip">Files with a size less than {{maxFileSizeUpload}}B</div>
@@ -125,6 +126,7 @@
                     :disabled="permissionLoading"
                     @click="closePermissionDialog">Close</el-button>
                 <el-button 
+                    v-if="canWrite"
                     size="small"
                     type="primary"
                     :disabled="permissionLoading"
@@ -135,6 +137,7 @@
             style="text-align: center;"
             :title="this.previewImage.name" 
             :append-to-body="true"
+            @closed="clearPreviewImage"
             :visible.sync="previewImageDialog">
             <img style="box-shadow: 0px 1px 3px 0px rgba(0,0,0,0.75);" 
                 :key="this.previewImage.path" 
@@ -165,12 +168,12 @@ export default {
             maxFileSizeUpload,
             uploadForm
         } = FF_EXPLORER_DATA;
-        const rootUri = path.root; 
         const uploadUrl = path.ajax;
 
         return {
+            canWrite: FF_EXPLORER_DATA.permissions.filesWrite,
             treeData: [{
-                name: 'root',
+                name: FF_EXPLORER_DATA.fileRootLabel,
                 path: '\\',
                 type: 'folder',
             }],
@@ -194,8 +197,8 @@ export default {
                 worldWrite: false,
                 worldExecute: false,
             },
-            rootUri,
             previewImageDialog: false,
+            previewRequest: 0,
             previewImage: {
                 path: '',
                 name: '',
@@ -238,16 +241,13 @@ export default {
             Vue.set(this, 'contextItem', data.item);
         });
 
-        EventBus.$on('openImage', ({name, path}) => {
-            Vue.set(this, 'previewImage', {
-                path: this.rootUri + path.substring(1),
-                name,
-            });
-            
-            setTimeout(() => {
-                this.previewImageDialog = true;
-            });
-        });
+        EventBus.$on('openImage', this.openImage);
+    },
+
+    beforeDestroy() {
+        EventBus.$off('openImage', this.openImage);
+        ++this.previewRequest;
+        this.clearPreviewImage();
     },
 
     computed: {
@@ -316,6 +316,41 @@ export default {
     },
 
     methods: {
+        async openImage({ name, path }) {
+            const request = ++this.previewRequest;
+            const { path: urls, params } = FF_EXPLORER_DATA;
+
+            try {
+                const response = await fetch(urls.ajax, {
+                    method: 'POST',
+                    body: new URLSearchParams({ ...params, task: 'explorer.previewImage', path }),
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.error || 'Could not preview the image.');
+                }
+
+                const image = await response.blob();
+                if (request === this.previewRequest) {
+                    this.clearPreviewImage();
+                    this.previewImage = { name, path: URL.createObjectURL(image) };
+                    this.previewImageDialog = true;
+                }
+            } catch (error) {
+                if (request === this.previewRequest) {
+                    alert(error.message);
+                }
+            }
+        },
+
+        clearPreviewImage() {
+            if (this.previewImage.path) {
+                URL.revokeObjectURL(this.previewImage.path);
+                this.previewImage.path = '';
+            }
+        },
+
         extract() {
             const source = this.contextItem.path;
             const frags = source.split('\\');
@@ -556,6 +591,14 @@ export default {
 
                 const idx = fileList.findIndex(f => f.uid === file.uid);
                 fileList.splice(idx, 1);
+            }
+        },
+
+        onUploadError(error) {
+            try {
+                alert(JSON.parse(error.message).error || 'Upload failed.');
+            } catch {
+                alert('Upload failed.');
             }
         },
 

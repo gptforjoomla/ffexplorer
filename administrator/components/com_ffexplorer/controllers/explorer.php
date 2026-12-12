@@ -10,483 +10,434 @@
 
 use Joomla\Archive\Archive;
 use Joomla\Archive\Zip;
+use Joomla\CMS\Factory;
 use Joomla\Filesystem\File;
 use Joomla\Filesystem\Folder;
 use Joomla\Filesystem\Path;
-use Joomla\CMS\Helper\MediaHelper;
-use Joomla\CMS\MVC\Controller\BaseController;
 
 defined('_JEXEC') or die('Restricted access');
 
-class FfexplorerControllerExplorer extends BaseController
+require_once __DIR__ . '/../helpers/taskcontroller.php';
+require_once __DIR__ . '/../helpers/paths.php';
+
+class FfexplorerControllerExplorer extends FfexplorerTaskController
 {
-    public function extract()
+    public function explodeFolder()
     {
-        $this->checkToken();
-        
-        $target = $this->input->get('target', '', 'raw');
-        $source = $this->input->get('source', '', 'raw');
-
-        if (!$target || !$source) {
-            $this->response('error', 'Path not found');
-        }
-
-        $target = Path::clean(JPATH_ROOT . $target);
-        $source = Path::clean(JPATH_ROOT . $source);
-        if (!is_file($source) || !is_dir($target)) {
-            $this->response('error', 'Path not found');
-        }
-
-        try {
-            $archive = new Archive();
-            $archive->extract($source, $target);
-
-            $this->response('success', true);
-        } catch (Exception $e) {
-            $this->response('error', $e->getMessage());
-        }
-    }
-    public function download()
-    {
-        $this->checkToken();
-        $relativePath = $this->input->getString('path');
-        $path = realpath(JPATH_ROOT . $relativePath);
-
-        if (!$relativePath || !file_exists($path) || !is_file($path)) {
-            $this->response('error', 'File not existed');
-        }
-
-        ob_clean();
-        $finfo = finfo_open(FILEINFO_MIME_TYPE);
-
-        header('Content-Type: ' . finfo_file($finfo, $path));
-  
-        $finfo = finfo_open(FILEINFO_MIME_ENCODING);
-        header('Content-Transfer-Encoding: ' . finfo_file($finfo, $path)); 
-       
-        header('Content-disposition: attachment; filename="' . basename($path) . '"'); 
-       
-        readfile($path);
-        die();
-    }
-
-    public function compress()
-    {
-        $this->checkToken();
-        $relativePath = $this->input->getString('path');
-        $path = realpath(JPATH_ROOT . $relativePath);
-
-        if (!$relativePath || !file_exists($path)) {
-            $this->response('error', 'Path not existed');
-        }
-
-        $info = pathinfo($path);
+        $paths = $this->paths();
+        $directory = $paths->existing($this->input->getString('path', ''), true);
         $items = array();
 
-        if (is_dir($path)) {
-            $exclude = array('.svn', 'CVS', '.DS_Store', '__MACOSX');
-            $excludefilter = array('.*~');
-            $files = Folder::files($path, '.', true, true, $exclude, $excludefilter);
-            
-            foreach ($files as &$file) {
-                $content = array();
-                $content['data'] = file_get_contents($file);
-
-                $name = realpath($file);
-                $name = $info['filename'] . str_replace($path, '', $name);
-                $content['name'] = $name;
-                $items[] = $content;
-            }
-
-        } else {
+        foreach ($paths->children($directory, true) as $path) {
             $items[] = array(
-                'data' => file_get_contents($path),
-                'name' => $info['basename']
+                'path' => $paths->relative($path),
+                'name' => basename($path),
+                'type' => is_dir($path) ? 'folder' : 'file',
             );
         }
 
-        $target = $info['dirname'] . '/' . $info['filename'] . '.zip';
-        if (is_file($target)) {
-            for ($i=1; $i < 100; $i++) { 
-                $target = $info['dirname'] . '/' . $info['filename'] . '(' . $i . ')' . '.zip';
-                if (!is_file($target)) {
-                    break;
-                }
-            }
-        }
-
-        $archive = new Zip();
-        $result = $archive->create($target, $items);
-        
-        if ($result) {
-            $this->response('success', '');
-        } else {
-            $this->response('error', 'Compress error!!');
-        }
-    }
-
-    public function getPermission()
-    {
-        $this->checkToken();
-        $relativePath = $this->input->getString('path');
-        $path = realpath(JPATH_ROOT . $relativePath);
-
-        if (!$relativePath || !file_exists($path)) {
-            $this->response('error', 'Path not existed');
-        }
-
-        if (!Path::check($path)) {
-            $this->response('error', 'Path error');
-        }
-
-        $permission = Path::getPermissions($path);
-        $this->response('permission', $permission);
-    }
-
-    public function setPermission()
-    {
-        $this->checkToken();
-        $relativePath = $this->input->getString('path');
-        $path = realpath(JPATH_ROOT . $relativePath);
-
-        if (!$relativePath || !file_exists($path)) {
-            $this->response('error', 'Path not existed');
-        }
-
-        $mode = $this->input->get('mode');
-        if (!$mode) {
-            $this->response('error', 'Mode is missing!');
-        }
-
-        if (is_dir($path)) {
-            $result = Path::setPermissions($path, null, $mode);
-        } else {
-            $result = Path::setPermissions($path, $mode, null);
-        }
-
-        if ($result) {
-            $this->response('success', '');
-        } else {
-            $this->response('error', 'Set permission failed');
-        }
-    }
-
-    public function upload()
-    {
-        $this->checkToken();
-        $path = $this->input->getString('path');
-        $path = Path::clean($path, '/');
-        if (!is_dir(JPATH_ROOT . $path)) {
-            $this->response('error', 'empty path');
-        }
-        
-        $path = $path ? $path : '/';
-
-        $file = $this->input->files->get('file', array(), 'raw');
-        $contentLength = (int) $file['size'];
-        $mediaHelper = new MediaHelper;
-        $postMaxSize = $mediaHelper->toBytes(ini_get('post_max_size'));
-        $memoryLimit = $mediaHelper->toBytes(ini_get('memory_limit'));
-        $uploadMaxFileSize = $mediaHelper->toBytes(ini_get('upload_max_filesize'));
-        
-        if (($file['error'] == 1)
-            || ($postMaxSize > 0 && $contentLength > $postMaxSize)
-            || ($memoryLimit != -1 && $contentLength > $memoryLimit)
-            || ($uploadMaxFileSize > 0 && $contentLength > $uploadMaxFileSize))
-        {
-            $this->response('error', 'File too large');
-        }
-
-        $file['filepath'] = JPATH_ROOT . $path . '/' . $file['name'];
-
-        if (is_file($file['filepath']))
-        {
-            $this->response('error', 'File ' . $file['name'] . ' existed');
-        }
-
-        if (!isset($file['name']))
-        {
-            $this->response('error', 'File error');
-        }
-
-        if (File::upload($file['tmp_name'], $file['filepath'], false, true)) {
-            $this->response('success', '');
-        } else {
-            $this->response('error', 'Upload error');
-        }
-    }
-
-    public function saveContent()
-    {
-        $this->checkToken();
-        $path = $this->input->getString('path');
-        $path = Path::clean($path, '/');
-        $content = $this->input->get('content', '', 'raw');
-
-        if (!$path) {
-            $this->response('error', 'empty path');
-        }
-
-        $file = JPATH_ROOT . $path;
-        if (!is_file($file)) {
-            $this->response('error', 'file not existed');
-        }
-
-        if (@File::write($file, $content)) {
-            $this->response('success', 'saved');
-        } else {
-            $this->response('error', 'could not write file');
-        }
+        $this->sendJson($items);
     }
 
     public function openFile()
     {
-        $this->checkToken();
+        $paths = $this->paths();
+        $file = $paths->existing($this->input->getString('path', ''));
+        $this->requireFile($file);
 
-        $path = $this->input->getString('path');
-        $path = Path::clean($path, '/');
-        if (!$path) {
-            $this->response('error', 'empty path');
+        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file);
+
+        if ($mime === false || (strpos($mime, 'text') === false && strpos($mime, 'x-empty') === false)) {
+            throw new FfexplorerRequestException('Could not open this file as text.');
         }
 
-        $file = JPATH_ROOT . $path;
-        if (!is_file($file)) {
-            $this->response('error', 'file not existed');
+        $content = file_get_contents($file);
+        if ($content === false || !preg_match('//u', $content)) {
+            throw new FfexplorerRequestException('Could not read the file as UTF-8. Download it to keep its original bytes.');
         }
 
-        $finfo = finfo_open(FILEINFO_MIME_TYPE);
-        $mime = finfo_file($finfo, $file);
-        finfo_close($finfo);
-
-        if (strpos($mime, 'text') !== false || strpos($mime, 'x-empty') !== false) {
-            $content = file_get_contents($file);
-            $this->response('content', $content);
-        } else {
-            $this->response('error', 'Could not open this file');
-        }
+        $this->response('content', $content);
     }
 
-    public function explodeFolder()
+    public function download()
     {
-        $this->checkToken();
+        $paths = $this->paths();
+        $path = $paths->existing($this->input->getString('path', ''));
+        $this->requireFile($path);
 
-        $path = $this->input->getString('path');
+        $name = basename($path);
+        $fallback = preg_replace('/[^a-zA-Z0-9._ -]/', '_', $name);
+        $disposition = "attachment; filename=\"$fallback\"; filename*=UTF-8''" . rawurlencode($name);
+        $this->streamFile($path, 'application/octet-stream', $disposition);
+    }
 
-        $path = $path ? JPATH_ROOT . $path : JPATH_ROOT;
-        $folders = Folder::folders($path, '.', false, true);
-        $folders = array_map(function($folder) {
-            $folder = realpath($folder);
-            $info = pathinfo($folder);
+    public function previewImage()
+    {
+        $paths = $this->paths();
+        $path = $paths->existing($this->input->getString('path', ''));
+        $this->requireFile($path);
+        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($path);
 
-            $item = new stdClass;
-            $item->path = str_replace(JPATH_ROOT, '', $folder);
-            $item->name = $info['basename'];
-            $item->type = 'folder';
+        if (!in_array($mime, array('image/jpeg', 'image/png', 'image/gif', 'image/bmp', 'image/webp'), true)) {
+            throw new FfexplorerRequestException('This file cannot be previewed as an image.');
+        }
 
-            return $item;
-        }, $folders);
+        $this->streamFile($path, $mime, 'inline');
+    }
 
-        $exclude = array('.svn', 'CVS', '.DS_Store', '__MACOSX');
-        $excludefilter = array('.*~');
-        $files = Folder::files($path, '.', false, true, $exclude, $excludefilter);
-        $files = array_map(function($file) {
-            $file = realpath($file);
-            $info = pathinfo($file);
+    private function streamFile($path, $mime, $disposition)
+    {
+        $handle = fopen($path, 'rb');
+        if ($handle === false) {
+            throw new FfexplorerRequestException('Could not read the file.');
+        }
 
-            $item = new stdClass;
-            $item->path = str_replace(JPATH_ROOT, '', $file);
-            $item->name = $info['basename'];
-            $item->type = 'file';
+        if (ob_get_level() > 0) {
+            ob_clean();
+        }
 
-            return $item;
-        }, $files);
+        header('Content-Type: ' . $mime);
+        header('X-Content-Type-Options: nosniff');
+        header('Content-Disposition: ' . $disposition);
+        header('Cache-Control: no-store');
 
-        $result = array_merge($folders, $files);
+        fpassthru($handle);
+        fclose($handle);
+        $this->app->close();
+    }
 
-        die(json_encode($result));
+    public function getPermission()
+    {
+        $paths = $this->paths();
+        $path = $paths->existing($this->input->getString('path', ''));
+        $this->response('permission', Path::getPermissions($path));
+    }
+
+    public function setPermission()
+    {
+        $paths = $this->paths(true);
+        $path = $paths->existing($this->input->getString('path', ''));
+        $mode = $this->input->getString('mode', '');
+
+        if (!preg_match('/^[0-7]{3}$/D', $mode) || !chmod($path, octdec($mode))) {
+            throw new FfexplorerRequestException('Could not set the permissions on this item.');
+        }
+
+        $this->response('success', true);
+    }
+
+    public function saveContent()
+    {
+        $paths = $this->paths(true);
+        $file = $paths->existing($this->input->getString('path', ''));
+        $this->requireFile($file);
+        $content = $this->input->get('content', '', 'raw');
+
+        if (!is_string($content) || !File::write($file, $content)) {
+            throw new FfexplorerRequestException('Could not write the file.');
+        }
+
+        $this->response('success', true);
     }
 
     public function newFile()
     {
-        $this->checkToken();
+        $paths = $this->paths(true);
+        $parent = $this->requestedDirectory($paths, 'path');
+        $file = $paths->child($parent, $this->input->getString('name', ''));
 
-        $name = $this->input->getString('name');
-        $path = $this->input->getString('path');
-
-        if (!$name || !$path) {
-            die(json_encode(array('error' => 'empty')));
+        if (file_exists($file)) {
+            throw new FfexplorerRequestException('An item with that name already exists.');
         }
 
-        $file = JPATH_ROOT . $path . '/' . $name;
-        if (is_file($file)) {
-            $this->response('error', 'File is already existed');
+        $handle = fopen($file, 'xb');
+        if ($handle === false) {
+            throw new FfexplorerRequestException('Could not create the file.');
         }
 
-        if (File::write($file, '')) {
-            $this->response('success', 'File has been created');
-        } else {
-            $this->response('error', 'Create file failed');
-        }
+        fclose($handle);
+        $this->response('success', true);
     }
 
     public function newFolder()
     {
-        $this->checkToken();
+        $paths = $this->paths(true);
+        $parent = $this->requestedDirectory($paths, 'path');
+        $folder = $paths->child($parent, $this->input->getString('name', ''));
 
-        $name = $this->input->getString('name');
-        $path = $this->input->getString('path');
-        
-        $name = Folder::makeSafe($name);
-
-        if (!$name || !$path) {
-            die(json_encode(array('error' => 'empty')));
+        if (file_exists($folder) || !mkdir($folder)) {
+            throw new FfexplorerRequestException('Could not create the folder. Check that the name is available.');
         }
 
-        $folder = Path::clean(JPATH_ROOT . $path . '/' . $name);
-        if (is_dir($folder)) {
-            $this->response('error', 'Folder is already existed');
-        }
-
-        if (Folder::create($folder)) {
-            $this->response('success', 'Folder has been created');
-        } else {
-            $this->response('error', 'Create folder failed');
-        }
-    }
-
-    public function renameFolder()
-    {
-        $this->checkToken();
-
-        $newName = $this->input->getString('newName');
-        $oldPath = $this->input->getString('oldPath');
-
-        $newName = Folder::makeSafe($newName);
-
-        if (!$newName || !$oldPath) {
-            $this->response('error', 'empty');
-        }
-
-        if (!is_dir(JPATH_ROOT . $oldPath)) {
-            $this->response('error', 'Folder not found');
-        }
-
-        $info = pathinfo($oldPath);
-        $folder = JPATH_ROOT . $info['dirname'] . '/' . $newName;
-        if (is_dir($folder)) {
-            $this->response('error', 'Folder is already existed');
-        }
-
-        $result = rename( JPATH_ROOT . $oldPath, $folder);
-        if ($result) {
-            $folderPath = realpath($folder);
-            $folderPath = str_replace(JPATH_ROOT, '', $folderPath);
-
-            $this->response('data', array(
-                'path' => $folderPath,
-                'name' => $newName,
-            ));
-        } else {
-            $this->response('error', 'rename error');
-        }
-    }
-
-    public function deleteFolder()
-    {
-        $this->checkToken();
-
-        $path = $this->input->getString('path');
-        $path = Path::clean($path, '/');
-        if (!$path) {
-            $this->response('error', 'empty path');
-        }
-
-        if (is_dir(JPATH_ROOT . $path)) {
-            try {
-                if(Folder::delete(JPATH_ROOT . $path)) {
-                    $this->response('success', 'deleted');
-                } else {
-                    $this->response('error', 'Delete failed');
-                }
-            } catch (Exception $e) {
-                $this->response('error', $e->getMessage());
-            }
-            
-        } else {
-            $this->response('error', 'Folder is not existed');
-        }
+        $this->response('success', true);
     }
 
     public function renameFile()
     {
-        $this->checkToken();
+        $this->renameItem(false);
+    }
 
-        $newName = $this->input->getString('newName');
-        $oldPath = $this->input->getString('oldPath');
+    public function renameFolder()
+    {
+        $this->renameItem(true);
+    }
 
-        if (!$newName || !$oldPath) {
-            $this->response('error', 'empty');
-        }
-
-        if (!is_file(JPATH_ROOT . $oldPath)) {
-            $this->response('error', 'File not found');
-        }
-
-        $info = pathinfo($oldPath);
-        $file = JPATH_ROOT . $info['dirname'] . '/' . $newName;
-        if (is_file($file)) {
-            $this->response('error', 'File is already existed');
-        }
-
-        $result = rename( JPATH_ROOT . $oldPath, $file);
-        if ($result) {
-            $filePath = realpath($file);
-            $filePath = str_replace(JPATH_ROOT, '', $filePath);
-
-            $this->response('data', array(
-                'path' => $filePath,
-                'name' => $newName,
-            ));
+    protected function renameItem($directory)
+    {
+        $paths = $this->paths(true);
+        $oldPath = $paths->existing($this->input->getString('oldPath', ''));
+        if ($directory) {
+            $this->requireDirectory($oldPath);
         } else {
-            $this->response('error', 'rename error');
+            $this->requireFile($oldPath);
         }
+
+        $name = $this->input->getString('newName', '');
+        $newPath = $paths->child(dirname($oldPath), $name);
+
+        if (file_exists($newPath) || !rename($oldPath, $newPath)) {
+            throw new FfexplorerRequestException('Could not rename the item. Check that the name is available.');
+        }
+
+        if (is_callable(array(File::class, 'invalidateFileCache'))) {
+            File::invalidateFileCache($oldPath);
+            File::invalidateFileCache($newPath);
+        }
+        $this->response('data', array('path' => $paths->relative($newPath), 'name' => $name));
     }
 
     public function deleteFile()
     {
-        $this->checkToken();
+        $paths = $this->paths(true);
+        $path = $paths->existing($this->input->getString('path', ''));
+        $this->requireFile($path);
 
-        $path = $this->input->getString('path');
-        $path = Path::clean($path, '/');
-        if (!$path) {
-            $this->response('error', 'empty path');
+        if (!File::delete($path)) {
+            throw new FfexplorerRequestException('Could not delete the file.');
         }
 
-        if (is_file(JPATH_ROOT . $path)) {
-            try {
-                if(File::delete(JPATH_ROOT . $path)) {
-                    $this->response('success', 'deleted');
-                } else {
-                    $this->response('error', 'Delete failed');
-                }
-            } catch (Exception $e) {
-                $this->response('error', $e->getMessage());
+        $this->response('success', true);
+    }
+
+    public function deleteFolder()
+    {
+        $paths = $this->paths(true);
+        $directory = $paths->existing($this->input->getString('path', ''));
+        $this->requireDirectory($directory);
+
+        // Validate the entire subtree before deleting anything.
+        $entries = iterator_to_array($paths->tree($directory), false);
+        foreach (array_reverse($entries) as $entry) {
+            $entry = $paths->existing($paths->relative($entry));
+            if (!(is_dir($entry) ? rmdir($entry) : File::delete($entry))) {
+                throw new FfexplorerRequestException('Could not delete a folder entry.');
             }
-        } else {
-            $this->response('error', 'File is not existed');
+        }
+
+        if (!rmdir($directory)) {
+            throw new FfexplorerRequestException('Could not delete the folder.');
+        }
+
+        $this->response('success', true);
+    }
+
+    public function upload()
+    {
+        $paths = $this->paths(true);
+        $parent = $this->requestedDirectory($paths, 'path');
+        $file = $this->input->files->get('file', array(), 'raw');
+        $error = $file['error'] ?? UPLOAD_ERR_NO_FILE;
+
+        if ($error === UPLOAD_ERR_INI_SIZE || $error === UPLOAD_ERR_FORM_SIZE) {
+            throw new FfexplorerRequestException('The uploaded file exceeds the configured size limit.');
+        }
+
+        if ($error !== UPLOAD_ERR_OK || !is_string($file['name'] ?? null) || !is_string($file['tmp_name'] ?? null)) {
+            throw new FfexplorerRequestException('Could not receive the uploaded file.');
+        }
+
+        $target = $paths->child($parent, $file['name']);
+        $reservation = @fopen($target, 'xb');
+        if ($reservation === false) {
+            throw new FfexplorerRequestException('An item with that name already exists.');
+        }
+
+        fclose($reservation);
+        try {
+            if (!File::upload($file['tmp_name'], $target, false, true)) {
+                throw new FfexplorerRequestException('Could not move the uploaded file.');
+            }
+        } catch (Throwable $error) {
+            unlink($target);
+            throw $error;
+        }
+
+        $this->response('success', true);
+    }
+
+    public function compress()
+    {
+        $paths = $this->paths(true);
+        $path = $paths->existing($this->input->getString('path', ''));
+        $directory = dirname($path);
+        $name = pathinfo($path, PATHINFO_FILENAME);
+        $items = array();
+
+        foreach (is_dir($path) ? $paths->tree($path) : array($path) as $entry) {
+            if (is_file($entry)) {
+                $content = file_get_contents($entry);
+
+                if ($content === false) {
+                    throw new FfexplorerRequestException('Could not read a file for compression.');
+                }
+
+                $itemName = substr($entry, strlen(rtrim($directory, DIRECTORY_SEPARATOR)) + 1);
+                $items[] = array('name' => str_replace(DIRECTORY_SEPARATOR, '/', $itemName), 'data' => $content);
+            }
+        }
+
+        for ($index = 0; $index < 100; ++$index) {
+            $suffix = $index === 0 ? '' : '(' . $index . ')';
+            $target = $paths->child($directory, $name . $suffix . '.zip');
+
+            if (file_exists($target)) {
+                continue;
+            }
+
+            $reservation = @fopen($target, 'xb');
+            if ($reservation === false) {
+                continue;
+            }
+
+            fclose($reservation);
+            try {
+                if (!(new Zip())->create($target, $items)) {
+                    throw new FfexplorerRequestException('Could not create the archive.');
+                }
+            } catch (Throwable $error) {
+                unlink($target);
+                throw $error;
+            }
+
+            $this->response('success', true);
+            return;
+        }
+
+        throw new FfexplorerRequestException('Could not reserve a name for the archive.');
+    }
+
+    public function extract()
+    {
+        $paths = $this->paths(true);
+        $source = $paths->existing($this->input->getString('source', ''));
+        $target = $this->requestedDirectory($paths, 'target');
+        $this->requireFile($source);
+
+        $workspace = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'ffexplorer-' . bin2hex(random_bytes(16));
+        if (!mkdir($workspace, 0700)) {
+            throw new FfexplorerRequestException('Could not create a temporary extraction directory.');
+        }
+
+        $created = array();
+        try {
+            // Keep the unpacker away from existing paths and links in the destination.
+            $staging = $workspace . DIRECTORY_SEPARATOR . 'contents';
+            if (!mkdir($staging, 0700) || !(new Archive(array('tmp_path' => $workspace)))->extract($source, $staging)) {
+                throw new FfexplorerRequestException('Could not extract the archive.');
+            }
+
+            $stagedPaths = new FfexplorerPaths($staging);
+            $staging = $stagedPaths->existing('', true);
+            $destinations = array($staging => $target);
+
+            foreach ($stagedPaths->tree($staging) as $entry) {
+                $destination = $paths->child($destinations[dirname($entry)], basename($entry));
+                if (file_exists($destination) && (!is_dir($entry) || !is_dir($destination))) {
+                    throw new FfexplorerRequestException('An archive entry conflicts with an existing item.');
+                }
+
+                $destinations[$entry] = $destination;
+            }
+
+            unset($destinations[$staging]);
+            foreach ($destinations as $entry => $destination) {
+                if (is_dir($entry)) {
+                    if (!is_dir($destination)) {
+                        if (!mkdir($destination)) {
+                            throw new FfexplorerRequestException('Could not create a directory for the extracted files.');
+                        }
+                        $created[$destination] = true;
+                    }
+                    continue;
+                }
+
+                $output = @fopen($destination, 'xb');
+                if ($output === false) {
+                    throw new FfexplorerRequestException('Could not create an extracted file.');
+                }
+                $created[$destination] = false;
+
+                $input = fopen($entry, 'rb');
+                $copied = $input !== false ? stream_copy_to_stream($input, $output) : false;
+
+                if ($input !== false) {
+                    fclose($input);
+                }
+                fclose($output);
+
+                if ($copied === false || $copied !== filesize($entry)) {
+                    throw new FfexplorerRequestException('Could not copy an extracted file.');
+                }
+            }
+        } catch (Throwable $error) {
+            foreach (array_reverse($created, true) as $destination => $isDirectory) {
+                $isDirectory ? rmdir($destination) : unlink($destination);
+            }
+            throw $error;
+        } finally {
+            Folder::delete($workspace);
+        }
+
+        $this->response('success', true);
+    }
+
+    private function paths($write = false)
+    {
+        $this->authorize('files', $write);
+        $paths = FfexplorerPaths::configured();
+        $identifier = $paths->identifier(Factory::getConfig()->get('secret'));
+
+        if (!hash_equals($identifier, $this->input->getString('fileRoot', ''))) {
+            throw new FfexplorerRequestException('The File Manager root changed. Reload the page before continuing.', 409);
+        }
+
+        return $paths;
+    }
+
+    private function requestedDirectory(FfexplorerPaths $paths, $field)
+    {
+        $relative = $this->input->getString($field, '');
+        if ($relative === '') {
+            throw new FfexplorerRequestException('A destination folder is required.');
+        }
+
+        $path = $paths->existing($relative, true);
+        $this->requireDirectory($path);
+
+        return $path;
+    }
+
+    private function requireFile($path)
+    {
+        if (!is_file($path)) {
+            throw new FfexplorerRequestException('File does not exist.');
         }
     }
 
-    public function checkToken($method = 'post', $redirect = false)
+    private function requireDirectory($path)
     {
-        // sleep(3);
-        if (!parent::checkToken($method, $redirect)) {
-            $this->response('error', 'csrf token error');
+        if (!is_dir($path)) {
+            throw new FfexplorerRequestException('Folder does not exist.');
         }
-    }
-
-    protected function response($type = 'success', $data = array())
-    {
-        die(@json_encode(array($type => $data)));
     }
 }

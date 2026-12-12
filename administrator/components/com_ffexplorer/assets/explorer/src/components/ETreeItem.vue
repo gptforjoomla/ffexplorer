@@ -122,14 +122,21 @@ export default {
                     path: this.item.path,
                 })
                 .then(res => {
-                    this.fetching = false;
+                    if (res.error) {
+                        this.isOpen = false;
+                        alert(res.error);
+                        return;
+                    }
 
                     Vue.set(this.item, 'children', arrange(res));
                 })
                 .catch(error => {
-                    this.fetching = false;
-                    alert('error');
+                    this.isOpen = false;
+                    alert('Could not load the folder.');
                     console.log(error);
+                })
+                .finally(() => {
+                    this.fetching = false;
                 });
             }
         },
