@@ -17,10 +17,15 @@ const monacoNotices = {
                 name: plugin,
                 stage: compiler.webpack.Compilation.PROCESS_ASSETS_STAGE_ADDITIONAL,
             }, () => {
-                for (const filename of ['LICENSE', 'ThirdPartyNotices.txt']) {
-                    const source = path.resolve(__dirname, 'node_modules', 'monaco-editor', filename);
+                const notices = {
+                    'monaco/LICENSE': 'monaco-editor/LICENSE',
+                    'monaco/ThirdPartyNotices.txt': 'monaco-editor/ThirdPartyNotices.txt',
+                    'monaco/DOMPurify-LICENSE': 'dompurify/LICENSE',
+                };
+                for (const [asset, filename] of Object.entries(notices)) {
+                    const source = path.resolve(__dirname, 'node_modules', filename);
                     compilation.fileDependencies.add(source);
-                    compilation.emitAsset('monaco/' + filename, new compiler.webpack.sources.RawSource(fs.readFileSync(source)));
+                    compilation.emitAsset(asset, new compiler.webpack.sources.RawSource(fs.readFileSync(source)));
                 }
             });
         });
@@ -55,6 +60,13 @@ module.exports = env => {
 
         module: {
             rules: [
+                {
+                    // Monaco imports a vendored DOMPurify copy that npm overrides cannot replace.
+                    test: /[\\/]monaco-editor[\\/]esm[\\/]vs[\\/]base[\\/]browser[\\/]domSanitize\.js$/,
+                    resolve: {
+                        alias: { './dompurify/dompurify.js$': 'dompurify' },
+                    },
+                },
                 {
                     test: /\.vue$/,
                     loader: 'vue-loader',
