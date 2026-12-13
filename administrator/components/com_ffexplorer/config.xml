@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <config>
     <fieldset name="files" label="COM_FFEXPLORER_FILES_OPTIONS"
-        addrulepath="/administrator/components/com_ffexplorer/helpers">
+        addruleprefix="GPTforJoomla\Component\FFExplorer\Administrator\Rule">
         <field
             name="root_folder"
             type="text"
             layout="ltrtext"
-            layoutIncludePath="administrator/components/com_ffexplorer/helpers/layouts"
+            layoutIncludePath="administrator/components/com_ffexplorer/layouts"
             default=""
             label="COM_FFEXPLORER_ROOT_FOLDER"
             description="COM_FFEXPLORER_ROOT_FOLDER_DESC"
             message="COM_FFEXPLORER_ROOT_FOLDER_INVALID"
             hint="images"
             filter="raw"
-            validate="ffexplorerroot"
+            validate="rootFolder"
         />
         <field
             name="extract_max_megabytes"

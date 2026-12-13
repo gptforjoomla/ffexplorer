@@ -1,13 +1,16 @@
 <?php
 
+namespace GPTforJoomla\Component\FFExplorer\Administrator\Helper;
+
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Log\Log;
 use Joomla\CMS\Plugin\PluginHelper;
+use Throwable;
 
 defined('_JEXEC') or die('Restricted access');
 
-final class FfexplorerLogs
+final class Logs
 {
     public static function action(string $messageKey, array $metadata): void
     {

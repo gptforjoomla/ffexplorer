@@ -1,17 +1,19 @@
 <?php
 
+namespace GPTforJoomla\Component\FFExplorer\Administrator\Helper;
+
+use ZipArchive;
+
 defined('_JEXEC') or die('Restricted access');
 
-require_once __DIR__ . '/paths.php';
-
-final class FfexplorerArchiveExtractor
+final class ArchiveExtractor
 {
     private int $writtenBytes = 0;
     private int $archiveEntries = 0;
     private int $outputEntries = 0;
 
     public function __construct(
-        private readonly FfexplorerPaths $staging,
+        private readonly Paths $staging,
         private readonly int $maxBytes,
         private readonly int $maxEntries
     ) {
@@ -32,7 +34,7 @@ final class FfexplorerArchiveExtractor
             default => null,
         };
         if ($signature !== null && @file_get_contents($source, false, null, 0, 3) !== $signature) {
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ARCHIVE_EXTRACT');
+            throw new RequestException('COM_FFEXPLORER_ERROR_ARCHIVE_EXTRACT');
         }
 
         $input = match ($extension) {
@@ -43,7 +45,7 @@ final class FfexplorerArchiveExtractor
         };
 
         if ($input === false) {
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ARCHIVE_EXTRACT');
+            throw new RequestException('COM_FFEXPLORER_ERROR_ARCHIVE_EXTRACT');
         }
 
         try {
@@ -60,30 +62,30 @@ final class FfexplorerArchiveExtractor
     private function extractZip(string $source): void
     {
         if (!class_exists(ZipArchive::class)) {
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ARCHIVE_ZIP_REQUIRED');
+            throw new RequestException('COM_FFEXPLORER_ERROR_ARCHIVE_ZIP_REQUIRED');
         }
 
         $zip = new ZipArchive();
         if (@$zip->open($source, ZipArchive::RDONLY) !== true) {
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ARCHIVE_EXTRACT');
+            throw new RequestException('COM_FFEXPLORER_ERROR_ARCHIVE_EXTRACT');
         }
 
         try {
             if ($zip->numFiles > $this->maxEntries) {
-                throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_EXTRACT_ENTRY_LIMIT');
+                throw new RequestException('COM_FFEXPLORER_ERROR_EXTRACT_ENTRY_LIMIT');
             }
 
             for ($index = 0; $index < $zip->numFiles; ++$index) {
                 $entry = $zip->statIndex($index, ZipArchive::FL_UNCHANGED);
                 if ($entry === false) {
-                    throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ARCHIVE_EXTRACT');
+                    throw new RequestException('COM_FFEXPLORER_ERROR_ARCHIVE_EXTRACT');
                 }
 
                 $mode = 0;
                 if ($zip->getExternalAttributesIndex($index, $system, $attributes) && $system === ZipArchive::OPSYS_UNIX) {
                     $mode = ($attributes >> 16) & 0170000;
                     if (!in_array($mode, [0, 0040000, 0100000], true)) {
-                        throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_EXTRACT_ENTRY_TYPE');
+                        throw new RequestException('COM_FFEXPLORER_ERROR_EXTRACT_ENTRY_TYPE');
                     }
                 }
 
@@ -96,12 +98,12 @@ final class FfexplorerArchiveExtractor
                 $this->checkSize($entry['size']);
                 $input = @$zip->getStreamIndex($index);
                 if ($input === false) {
-                    throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_EXTRACT_COPY');
+                    throw new RequestException('COM_FFEXPLORER_ERROR_EXTRACT_COPY');
                 }
 
                 try {
                     if ($this->writeFile($destination, $input) !== $entry['size']) {
-                        throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_EXTRACT_COPY');
+                        throw new RequestException('COM_FFEXPLORER_ERROR_EXTRACT_COPY');
                     }
                 } finally {
                     fclose($input);
@@ -122,14 +124,14 @@ final class FfexplorerArchiveExtractor
             $this->countEntry($this->archiveEntries);
             $checksum = array_sum(unpack('C*', substr_replace($header, '        ', 148, 8)));
             if ($checksum !== $this->tarNumber(substr($header, 148, 8))) {
-                throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ARCHIVE_EXTRACT');
+                throw new RequestException('COM_FFEXPLORER_ERROR_ARCHIVE_EXTRACT');
             }
 
             $type = $header[156];
             $size = $this->tarNumber(substr($header, 124, 12));
             if (in_array($type, ['g', 'x', 'L'], true)) {
                 if ($size > 65536) {
-                    throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_EXTRACT_SIZE_LIMIT');
+                    throw new RequestException('COM_FFEXPLORER_ERROR_EXTRACT_SIZE_LIMIT');
                 }
 
                 $metadata = $this->readTarBytes($input, $size);
@@ -158,7 +160,7 @@ final class FfexplorerArchiveExtractor
 
             $directory = $type === '5';
             if (!in_array($type, ["\0", '0', '5', '7'], true) || ($directory && $size !== 0)) {
-                throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_EXTRACT_ENTRY_TYPE');
+                throw new RequestException('COM_FFEXPLORER_ERROR_EXTRACT_ENTRY_TYPE');
             }
 
             $destination = $this->entryPath($name, $directory);
@@ -180,7 +182,7 @@ final class FfexplorerArchiveExtractor
             $length = (int) $lengthText;
             if (!ctype_digit($lengthText) || $length <= $separator - $offset + 2 || $length > $size - $offset
                 || $data[$offset + $length - 1] !== "\n") {
-                throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ARCHIVE_EXTRACT');
+                throw new RequestException('COM_FFEXPLORER_ERROR_ARCHIVE_EXTRACT');
             }
 
             $record = substr($data, $separator + 1, $offset + $length - $separator - 2);
@@ -190,11 +192,11 @@ final class FfexplorerArchiveExtractor
                 $attributes['path'] = $value;
             } elseif ($key === 'size') {
                 if (!ctype_digit($value)) {
-                    throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ARCHIVE_EXTRACT');
+                    throw new RequestException('COM_FFEXPLORER_ERROR_ARCHIVE_EXTRACT');
                 }
                 $attributes['size'] = (int) $value;
             } elseif (str_starts_with($key, 'GNU.sparse.') || $key === 'SCHILY.realsize') {
-                throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_EXTRACT_ENTRY_TYPE');
+                throw new RequestException('COM_FFEXPLORER_ERROR_EXTRACT_ENTRY_TYPE');
             }
         }
 
@@ -208,7 +210,7 @@ final class FfexplorerArchiveExtractor
             for ($index = 1; $index < strlen($field); ++$index) {
                 $byte = ord($field[$index]);
                 if ($number > intdiv(PHP_INT_MAX - $byte, 256)) {
-                    throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_EXTRACT_SIZE_LIMIT');
+                    throw new RequestException('COM_FFEXPLORER_ERROR_EXTRACT_SIZE_LIMIT');
                 }
                 $number = $number * 256 + $byte;
             }
@@ -218,7 +220,7 @@ final class FfexplorerArchiveExtractor
 
         $field = trim($field, " \0");
         if (!preg_match('/^[0-7]*$/D', $field)) {
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ARCHIVE_EXTRACT');
+            throw new RequestException('COM_FFEXPLORER_ERROR_ARCHIVE_EXTRACT');
         }
 
         return (int) min(octdec($field), PHP_INT_MAX);
@@ -230,7 +232,7 @@ final class FfexplorerArchiveExtractor
         while (strlen($data) < $length) {
             $chunk = @fread($input, $length - strlen($data));
             if ($chunk === false || $chunk === '') {
-                throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ARCHIVE_EXTRACT');
+                throw new RequestException('COM_FFEXPLORER_ERROR_ARCHIVE_EXTRACT');
             }
             $data .= $chunk;
         }
@@ -242,7 +244,7 @@ final class FfexplorerArchiveExtractor
     {
         $name = str_replace('\\', '/', $name);
         if ($name === '' || $name[0] === '/') {
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_INVALID_PATH');
+            throw new RequestException('COM_FFEXPLORER_ERROR_INVALID_PATH');
         }
 
         $parts = array_values(array_filter(explode('/', $name), static fn (string $part): bool => $part !== '' && $part !== '.'));
@@ -253,7 +255,7 @@ final class FfexplorerArchiveExtractor
             if (!is_dir($path)) {
                 $this->countEntry($this->outputEntries);
                 if (file_exists($path) || !@mkdir($path, 0700)) {
-                    throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_EXTRACT_DIRECTORY');
+                    throw new RequestException('COM_FFEXPLORER_ERROR_EXTRACT_DIRECTORY');
                 }
             }
         }
@@ -262,7 +264,7 @@ final class FfexplorerArchiveExtractor
             return $path;
         }
         if ($leaf === null) {
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_INVALID_PATH');
+            throw new RequestException('COM_FFEXPLORER_ERROR_INVALID_PATH');
         }
 
         return $this->staging->child($path, $leaf);
@@ -277,7 +279,7 @@ final class FfexplorerArchiveExtractor
 
         $output = @fopen($destination, 'xb');
         if ($output === false) {
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_EXTRACT_CREATE');
+            throw new RequestException('COM_FFEXPLORER_ERROR_EXTRACT_CREATE');
         }
 
         $copied = 0;
@@ -286,7 +288,7 @@ final class FfexplorerArchiveExtractor
                 $bytes = min(65536, $this->maxBytes - $this->writtenBytes + 1, $length === null ? 65536 : $length - $copied);
                 $chunk = @fread($input, $bytes);
                 if ($chunk === false || ($chunk === '' && ($length !== null || !feof($input)))) {
-                    throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_EXTRACT_COPY');
+                    throw new RequestException('COM_FFEXPLORER_ERROR_EXTRACT_COPY');
                 }
                 if ($chunk === '') {
                     break;
@@ -295,7 +297,7 @@ final class FfexplorerArchiveExtractor
                 $size = strlen($chunk);
                 $this->checkSize($size);
                 if (@fwrite($output, $chunk) !== $size) {
-                    throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_EXTRACT_COPY');
+                    throw new RequestException('COM_FFEXPLORER_ERROR_EXTRACT_COPY');
                 }
                 $copied += $size;
                 $this->writtenBytes += $size;
@@ -310,14 +312,14 @@ final class FfexplorerArchiveExtractor
     private function checkSize(int $size): void
     {
         if ($size < 0 || $size > $this->maxBytes - $this->writtenBytes) {
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_EXTRACT_SIZE_LIMIT');
+            throw new RequestException('COM_FFEXPLORER_ERROR_EXTRACT_SIZE_LIMIT');
         }
     }
 
     private function countEntry(int &$entries): void
     {
         if ($entries >= $this->maxEntries) {
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_EXTRACT_ENTRY_LIMIT');
+            throw new RequestException('COM_FFEXPLORER_ERROR_EXTRACT_ENTRY_LIMIT');
         }
         ++$entries;
     }

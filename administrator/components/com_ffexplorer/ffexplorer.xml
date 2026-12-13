@@ -1,27 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
-<extension type="component" version="3.1" method="upgrade">
+<extension type="component" method="upgrade">
 	<name>COM_FFEXPLORER</name>
     <author>GPT for Joomla</author>
     <creationDate>2026-12-12</creationDate>
     <copyright>See LICENSE</copyright>
     <license>MIT</license>
     <authorUrl>https://github.com/gptforjoomla/ffexplorer</authorUrl>
-    <version>1.0.23</version>
+    <version>1.0.24</version>
 	<description>COM_FFEXPLORER_XML_DESCRIPTION</description>
+	<namespace path="src">GPTforJoomla\Component\FFExplorer</namespace>
 	<scriptfile>script.php</scriptfile>
+
+	<media folder="media" destination="com_ffexplorer">
+		<folder>explorer</folder>
+	</media>
 
 	<administration>
 		<files folder="admin">
-			<filename>ffexplorer.php</filename>
-			<filename>controller.php</filename>
 			<filename>access.xml</filename>
 			<filename>config.xml</filename>
 			<filename>LICENSE</filename>
-			<folder>assets</folder>
-			<folder>controllers</folder>
-			<folder>helpers</folder>
 			<folder>language</folder>
-			<folder>views</folder>
+			<folder>layouts</folder>
+			<folder>services</folder>
+			<folder>src</folder>
+			<folder>tmpl</folder>
 		</files>
 		<menu link="index.php?option=com_ffexplorer">COM_FFEXPLORER_MENU</menu>
 
@@ -32,4 +35,8 @@
 			<language tag="fa-IR">fa-IR/com_ffexplorer.sys.ini</language>
 		</languages>
 	</administration>
+
+	<updateservers>
+		<server type="extension" name="FF Explorer Updates">https://raw.githubusercontent.com/gptforjoomla/ffexplorer/master/updates.xml</server>
+	</updateservers>
 </extension>

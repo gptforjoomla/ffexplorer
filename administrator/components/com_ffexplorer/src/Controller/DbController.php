@@ -1,19 +1,22 @@
 <?php
 
+namespace GPTforJoomla\Component\FFExplorer\Administrator\Controller;
+
+use GPTforJoomla\Component\FFExplorer\Administrator\Helper\Logs;
+use GPTforJoomla\Component\FFExplorer\Administrator\Helper\RequestException;
 use Joomla\CMS\Factory;
+use Joomla\Database\DatabaseInterface;
 
 defined('_JEXEC') or die('Restricted access');
 
-require_once __DIR__ . '/../helpers/taskcontroller.php';
-
-class FfexplorerControllerDb extends FfexplorerTaskController
+class DbController extends TaskController
 {
     public function tableList()
     {
         $db = $this->database();
-        $prefix = Factory::getConfig()->get('dbprefix');
+        $prefix = $db->getPrefix();
         $quotedPrefix = $db->quote($prefix);
-        $schema = $db->quote(Factory::getConfig()->get('db'));
+        $schema = $db->quote($this->app->get('db'));
 
         $query = "SELECT TABLE_NAME AS name, COALESCE(DATA_LENGTH + INDEX_LENGTH, 0) AS size
             FROM information_schema.TABLES
@@ -30,7 +33,7 @@ class FfexplorerControllerDb extends FfexplorerTaskController
             return $this->columnName($column->name);
         }, $table['columns']);
 
-        $query = $db->getQuery(true)->from($db->quoteName($table['name']));
+        $query = $db->createQuery()->from($db->quoteName($table['name']));
         $this->filter($db, $query, $table['columns']);
 
         $countQuery = clone $query;
@@ -86,15 +89,15 @@ class FfexplorerControllerDb extends FfexplorerTaskController
     {
         $db = $this->database(true);
         $table = $this->table($db, $this->input->getString('table', ''));
-        $query = $db->getQuery(true)->delete($db->quoteName($table['name']));
+        $query = $db->createQuery()->delete($db->quoteName($table['name']));
         $this->whereRecord($db, $query, $table);
 
         $db->setQuery($query)->execute();
         if ((int) $db->getAffectedRows() !== 1) {
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_RECORD_NOT_FOUND', 409);
+            throw new RequestException('COM_FFEXPLORER_ERROR_RECORD_NOT_FOUND', 409);
         }
 
-        FfexplorerLogs::action('COM_FFEXPLORER_LOG_RECORD_DELETED', ['table' => $table['name']]);
+        Logs::action('COM_FFEXPLORER_LOG_RECORD_DELETED', ['table' => $table['name']]);
         $this->response('success', true);
     }
 
@@ -106,20 +109,20 @@ class FfexplorerControllerDb extends FfexplorerTaskController
         $value = $this->input->get('value', '', 'raw');
 
         if (!isset($table['columns'][$column]) || !is_string($value)) {
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_INVALID_COLUMN_VALUE');
+            throw new RequestException('COM_FFEXPLORER_ERROR_INVALID_COLUMN_VALUE');
         }
 
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->update($db->quoteName($table['name']))
             ->set($this->columnName($column) . ' = ' . $db->quote($value));
         $this->whereRecord($db, $query, $table);
 
         $db->setQuery($query)->execute();
         if ((int) $db->getAffectedRows() !== 1) {
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_RECORD_NOT_CHANGED', 409);
+            throw new RequestException('COM_FFEXPLORER_ERROR_RECORD_NOT_CHANGED', 409);
         }
 
-        FfexplorerLogs::action('COM_FFEXPLORER_LOG_RECORD_UPDATED', ['table' => $table['name']]);
+        Logs::action('COM_FFEXPLORER_LOG_RECORD_UPDATED', ['table' => $table['name']]);
         $this->response('success', true);
     }
 
@@ -131,7 +134,7 @@ class FfexplorerControllerDb extends FfexplorerTaskController
         $data = is_string($input) ? json_decode($input) : null;
 
         if (!$table['isBaseTable'] || !is_array($data) || !$data) {
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_WRITABLE_TABLE_REQUIRED');
+            throw new RequestException('COM_FFEXPLORER_ERROR_WRITABLE_TABLE_REQUIRED');
         }
 
         $values = array();
@@ -140,29 +143,29 @@ class FfexplorerControllerDb extends FfexplorerTaskController
             $value = $field->value ?? null;
 
             if (!is_string($name) || !isset($table['columns'][$name]) || isset($values[$name]) || !is_string($value)) {
-                throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_INVALID_RECORD_FIELD');
+                throw new RequestException('COM_FFEXPLORER_ERROR_INVALID_RECORD_FIELD');
             }
 
             $values[$name] = $db->quote($value);
         }
 
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->insert($db->quoteName($table['name']))
             ->columns(array_map(array($this, 'columnName'), array_keys($values)))
             ->values(implode(', ', $values));
         $db->setQuery($query)->execute();
 
-        FfexplorerLogs::action('COM_FFEXPLORER_LOG_RECORD_INSERTED', ['table' => $table['name']]);
+        Logs::action('COM_FFEXPLORER_LOG_RECORD_INSERTED', ['table' => $table['name']]);
         $this->response('success', true);
     }
 
     private function database($write = false)
     {
         $this->authorize('database', $write);
-        $db = Factory::getDbo();
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
 
         if ($db->getServerType() !== 'mysql') {
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_DATABASE_DRIVER');
+            throw new RequestException('COM_FFEXPLORER_ERROR_DATABASE_DRIVER');
         }
 
         return $db;
@@ -170,20 +173,19 @@ class FfexplorerControllerDb extends FfexplorerTaskController
 
     private function table($db, $name)
     {
-        $config = Factory::getConfig();
-        $prefix = $config->get('dbprefix');
+        $prefix = $db->getPrefix();
 
         if ($name === '' || strpos($name, $prefix) !== 0) {
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_TABLE_PREFIX', 403);
+            throw new RequestException('COM_FFEXPLORER_ERROR_TABLE_PREFIX', 403);
         }
 
-        $schema = $db->quote($config->get('db'));
+        $schema = $db->quote($this->app->get('db'));
         $quotedName = $db->quote($name);
         $tableType = $db->setQuery("SELECT TABLE_TYPE FROM information_schema.TABLES
             WHERE TABLE_SCHEMA = $schema AND BINARY TABLE_NAME = $quotedName")->loadResult();
 
         if (!$tableType) {
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_TABLE_NOT_FOUND', 404);
+            throw new RequestException('COM_FFEXPLORER_ERROR_TABLE_NOT_FOUND', 404);
         }
 
         $columns = $db->setQuery("SELECT COLUMN_NAME AS name, COLUMN_KEY AS " . $db->quoteName('key') . ",
@@ -213,12 +215,12 @@ class FfexplorerControllerDb extends FfexplorerTaskController
         $values = is_string($raw) ? explode(',', $raw) : array();
 
         if (!$table['key'] || count($values) !== count($table['key'])) {
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_PRIMARY_KEY_REQUIRED');
+            throw new RequestException('COM_FFEXPLORER_ERROR_PRIMARY_KEY_REQUIRED');
         }
 
         foreach ($table['key'] as $index => $name) {
             if (!preg_match('/^(?:[0-9A-F]{2})*$/D', $values[$index])) {
-                throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_INVALID_RECORD_KEY');
+                throw new RequestException('COM_FFEXPLORER_ERROR_INVALID_RECORD_KEY');
             }
 
             $column = $this->columnName($name);
@@ -250,7 +252,7 @@ class FfexplorerControllerDb extends FfexplorerTaskController
         $value = $this->input->get('filterValue', '', 'raw');
         $method = $this->input->getString('filterMethod', 'equal');
         if (!isset($columns[$name]) || !is_string($value)) {
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_INVALID_FILTER');
+            throw new RequestException('COM_FFEXPLORER_ERROR_INVALID_FILTER');
         }
 
         $column = $this->columnName($name);
@@ -268,7 +270,7 @@ class FfexplorerControllerDb extends FfexplorerTaskController
                 $query->where("$column LIKE " . $db->quote('%' . $value));
                 break;
             default:
-                throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_INVALID_FILTER_METHOD');
+                throw new RequestException('COM_FFEXPLORER_ERROR_INVALID_FILTER_METHOD');
         }
     }
 

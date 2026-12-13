@@ -8,11 +8,13 @@
  * @license     MIT
  */
 
+namespace GPTforJoomla\Component\FFExplorer\Administrator\Controller;
+
 use Joomla\CMS\MVC\Controller\BaseController;
 
 defined('_JEXEC') or die('Restricted access');
 
-class FfexplorerController extends BaseController
+class DisplayController extends BaseController
 {
-    public $default_view = 'explorer';
+    protected $default_view = 'explorer';
 }

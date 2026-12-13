@@ -177,11 +177,12 @@
 <script>
 import { mapStores } from 'pinia';
 import { useExplorerStore } from '../store';
+import { explorerData } from '../utils';
 
 export default {
     data() {
         return {
-            databaseWrite: FF_EXPLORER_DATA.permissions.databaseWrite,
+            databaseWrite: explorerData.permissions.databaseWrite,
             columns: [],
             cloneColumns: [],
             items: [],

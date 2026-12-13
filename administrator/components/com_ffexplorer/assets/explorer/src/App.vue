@@ -76,15 +76,16 @@
 <script>
 import EApp from './components/EApp.vue';
 import DApp from './components/DApp.vue';
+import { explorerData } from './utils';
 
 export default {
     components: { EApp, DApp },
 
     data() {
         return {
-            permissions: FF_EXPLORER_DATA.permissions,
-            fileRootLabel: FF_EXPLORER_DATA.fileRootLabel,
-            isPersian: FF_EXPLORER_DATA.locale === 'fa-IR',
+            permissions: explorerData.permissions,
+            fileRootLabel: explorerData.fileRootLabel,
+            isPersian: explorerData.locale === 'fa-IR',
             explorerDialog: false,
             databaseDialog: false,
         };

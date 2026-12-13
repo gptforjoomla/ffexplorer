@@ -2,7 +2,9 @@
 
 FF Explorer is a Joomla administrator component for managing files and browsing and editing MySQL or MariaDB tables.
 
-[Download from GitHub Releases](https://github.com/gptforjoomla/ffexplorer/releases) or build `ffexplorer.zip` from this repository. Install the ZIP under **System → Install → Extensions** in Joomla, then open **Components → FF Explorer**. Use the same installer to upgrade an existing installation. Version 1.0.15 was tested on Joomla 6.2.2.
+FF Explorer requires Joomla 6.0 or later. [Download from GitHub Releases](https://github.com/gptforjoomla/ffexplorer/releases) or build `ffexplorer.zip` from this repository. Install the ZIP under **System → Install → Extensions** in Joomla, then open **Components → FF Explorer**. Use the same installer to upgrade an existing installation.
+
+Installing FF Explorer 1.0.24 or later registers its update site in Joomla. Install 1.0.24 once to enable update discovery on sites running an earlier release.
 
 ## File Manager
 
@@ -24,6 +26,8 @@ FF Explorer includes English (`en-GB`) and Persian (`fa-IR`) translations. Insta
 
 ## Build the installation package
 
-Run `npm ci` and `npm run build` in `administrator/components/com_ffexplorer/assets/explorer`. Then run `php build/build.php` from the repository root with the PHP ZIP extension enabled. The installer is written to `build/ffexplorer.zip`.
+Run `npm ci` and `npm run build` in `administrator/components/com_ffexplorer/assets/explorer`. Then run `php build/build.php` from the repository root with the PHP ZIP extension enabled. The installer is written to `build/ffexplorer.zip` and deploys the compiled frontend to `media/com_ffexplorer/explorer`.
+
+For each GitHub release, update `updates.xml` with the release version, download URL, and SHA-256 of the exact installer uploaded to that release.
 
 The component is released under the [MIT license](LICENSE).

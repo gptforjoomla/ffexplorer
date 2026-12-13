@@ -17,15 +17,15 @@ import 'element-plus/es/components/message-box/style/css';
 import 'element-plus/es/components/pagination/style/css';
 import 'element-plus/es/components/upload/style/css';
 import App from './App.vue';
-import { translate } from './utils';
+import { explorerData, translate } from './utils';
 
 document.addEventListener('DOMContentLoaded', () => {
-    __webpack_public_path__ = FF_EXPLORER_DATA.path.root + 'administrator/components/com_ffexplorer/assets/explorer/dist/';
+    __webpack_public_path__ = explorerData.path.assets;
 
     const overlays = document.createElement('div');
     overlays.dir = 'ltr';
     document.body.append(overlays);
-    const locale = FF_EXPLORER_DATA.locale === 'fa-IR' ? fa : undefined;
+    const locale = explorerData.locale === 'fa-IR' ? fa : undefined;
     const app = createApp({
         render: () => h(ElConfigProvider, { locale }, () => h(App)),
     });
@@ -52,7 +52,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     globals.$ajax = (options, method = 'post') => {
-        const { path, params } = FF_EXPLORER_DATA;
+        const { path, params } = explorerData;
 
         return new Promise((resolve, reject) => {
             jQuery.ajax({

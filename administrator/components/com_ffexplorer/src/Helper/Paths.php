@@ -1,12 +1,13 @@
 <?php
 
+namespace GPTforJoomla\Component\FFExplorer\Administrator\Helper;
+
+use FilesystemIterator;
 use Joomla\CMS\Component\ComponentHelper;
 
 defined('_JEXEC') or die('Restricted access');
 
-require_once __DIR__ . '/requestexception.php';
-
-final class FfexplorerPaths
+final class Paths
 {
     private $root;
 
@@ -15,7 +16,7 @@ final class FfexplorerPaths
         $this->root = realpath($root);
 
         if ($this->root === false) {
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ROOT_UNAVAILABLE');
+            throw new RequestException('COM_FFEXPLORER_ERROR_ROOT_UNAVAILABLE');
         }
     }
 
@@ -27,7 +28,7 @@ final class FfexplorerPaths
     public static function fromSetting($setting)
     {
         if (!is_string($setting)) {
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_INVALID_ROOT');
+            throw new RequestException('COM_FFEXPLORER_ERROR_INVALID_ROOT');
         }
 
         $site = new self(JPATH_ROOT);
@@ -38,7 +39,7 @@ final class FfexplorerPaths
         }
 
         if (substr($setting, 0, 2) === '//') {
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ROOT_LOCAL');
+            throw new RequestException('COM_FFEXPLORER_ERROR_ROOT_LOCAL');
         }
 
         $windows = DIRECTORY_SEPARATOR === '\\';
@@ -54,7 +55,7 @@ final class FfexplorerPaths
 
             if ($part === '..') {
                 if (!$parts) {
-                    throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ROOT_OUTSIDE');
+                    throw new RequestException('COM_FFEXPLORER_ERROR_ROOT_OUTSIDE');
                 }
                 array_pop($parts);
                 continue;
@@ -68,11 +69,11 @@ final class FfexplorerPaths
         $scope = new self($root);
 
         if (!is_dir($scope->root)) {
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ROOT_NOT_FOLDER');
+            throw new RequestException('COM_FFEXPLORER_ERROR_ROOT_NOT_FOLDER');
         }
 
         if (is_link($root) || !$scope->samePath($root, $scope->root)) {
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_ROOT_LINK');
+            throw new RequestException('COM_FFEXPLORER_ERROR_ROOT_LINK');
         }
 
         return $scope;
@@ -93,7 +94,7 @@ final class FfexplorerPaths
         $relativePath = str_replace('\\', '/', $relativePath);
 
         if (substr($relativePath, 0, 2) === '//') {
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_INVALID_PATH');
+            throw new RequestException('COM_FFEXPLORER_ERROR_INVALID_PATH');
         }
 
         $relativePath = trim($relativePath, '/');
@@ -103,7 +104,7 @@ final class FfexplorerPaths
                 return $this->root;
             }
 
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_PATH_BELOW_ROOT');
+            throw new RequestException('COM_FFEXPLORER_ERROR_PATH_BELOW_ROOT');
         }
 
         $path = $this->root;
@@ -111,7 +112,7 @@ final class FfexplorerPaths
             $path = $this->child($path, $name);
 
             if (!file_exists($path)) {
-                throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_PATH_NOT_FOUND');
+                throw new RequestException('COM_FFEXPLORER_ERROR_PATH_NOT_FOUND');
             }
         }
 
@@ -127,11 +128,11 @@ final class FfexplorerPaths
         $resolved = realpath($path);
 
         if (is_link($path) || ($resolved !== false && !$this->samePath($path, $resolved))) {
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_LINKED_PATH');
+            throw new RequestException('COM_FFEXPLORER_ERROR_LINKED_PATH');
         }
 
         if (is_file($path) && (stat($path)['nlink'] ?? 0) > 1) {
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_HARD_LINK');
+            throw new RequestException('COM_FFEXPLORER_ERROR_HARD_LINK');
         }
 
         return $path;
@@ -149,11 +150,11 @@ final class FfexplorerPaths
                 $path = $this->child($directory, $entry->getFilename());
 
                 if (!is_file($path) && !is_dir($path)) {
-                    throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_UNSUPPORTED_ENTRY');
+                    throw new RequestException('COM_FFEXPLORER_ERROR_UNSUPPORTED_ENTRY');
                 }
 
                 yield $path;
-            } catch (FfexplorerRequestException $error) {
+            } catch (RequestException $error) {
                 if (!$skipUnsupported) {
                     throw $error;
                 }
@@ -176,13 +177,13 @@ final class FfexplorerPaths
     {
         if ($name === '' || $name === '.' || $name === '..' || strpbrk($name, "/\\:") !== false
             || preg_match('/[\x00-\x1F\x7F]/', $name)) {
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_INVALID_NAME');
+            throw new RequestException('COM_FFEXPLORER_ERROR_INVALID_NAME');
         }
 
         if (DIRECTORY_SEPARATOR === '\\' && (rtrim($name, ' .') !== $name
             || preg_match('/^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)/iu', $name)
             || strpbrk($name, '<>"|?*') !== false)) {
-            throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_INVALID_NAME');
+            throw new RequestException('COM_FFEXPLORER_ERROR_INVALID_NAME');
         }
     }
 

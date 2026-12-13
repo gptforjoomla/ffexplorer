@@ -6,7 +6,7 @@
 import {EventBus} from '../event-bus';
 import { mapStores } from 'pinia';
 import { useExplorerStore } from '../store';
-import { translate } from '../utils';
+import { explorerData, translate } from '../utils';
 
 let editor = null;
 let editorModule;
@@ -187,7 +187,7 @@ export default {
                 data.model.setValue(content);
                 data.lastSaved = data.model.getAlternativeVersionId();
                 data.status = 'normal';
-                data.readOnly = !FF_EXPLORER_DATA.permissions.filesWrite;
+                data.readOnly = !explorerData.permissions.filesWrite;
                 this.emitEditorStatus(data);
 
                 if (this.current === data.path) {

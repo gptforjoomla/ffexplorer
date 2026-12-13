@@ -194,7 +194,7 @@ import ETreeItem from './ETreeItem.vue';
 import { mapStores } from 'pinia';
 import { EventBus } from '../event-bus';
 import { useExplorerStore } from '../store';
-import { arrange } from '../utils';
+import { arrange, explorerData } from '../utils';
 
 export default {
     components: {
@@ -207,13 +207,13 @@ export default {
             path, 
             maxFileSizeUpload,
             uploadForm
-        } = FF_EXPLORER_DATA;
+        } = explorerData;
         const uploadUrl = path.ajax;
 
         return {
-            canWrite: FF_EXPLORER_DATA.permissions.filesWrite,
+            canWrite: explorerData.permissions.filesWrite,
             treeData: [{
-                name: FF_EXPLORER_DATA.fileRootLabel,
+                name: explorerData.fileRootLabel,
                 path: '\\',
                 type: 'folder',
             }],
@@ -290,7 +290,7 @@ export default {
         },
 
         uploadData() {
-            const {params} = FF_EXPLORER_DATA;
+            const { params } = explorerData;
             const uploadData = {
                 task: 'explorer.upload',
                 path: this.contextItem.path,
@@ -352,7 +352,7 @@ export default {
     methods: {
         async openImage({ name, path }) {
             const request = ++this.previewRequest;
-            const { path: urls, params } = FF_EXPLORER_DATA;
+            const { path: urls, params } = explorerData;
 
             try {
                 const response = await fetch(urls.ajax, {

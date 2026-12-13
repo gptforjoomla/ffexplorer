@@ -1,3 +1,5 @@
+export const explorerData = Joomla.getOptions('com_ffexplorer');
+
 export const arrange = function(items) {
     items.sort((a, b) => {
         if (a.type !== b.type) {
@@ -27,6 +29,6 @@ export function translate(key, value) {
         return text;
     }
 
-    const isolatedValue = FF_EXPLORER_DATA.locale === 'fa-IR' ? '\u2068' + value + '\u2069' : value;
+    const isolatedValue = explorerData.locale === 'fa-IR' ? '\u2068' + value + '\u2069' : value;
     return text.replace('%s', () => isolatedValue);
 }

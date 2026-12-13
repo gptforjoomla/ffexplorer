@@ -19,8 +19,6 @@ try {
     $files = array(
         'ffexplorer.xml' => "$component/ffexplorer.xml",
         'script.php' => "$component/script.php",
-        'admin/ffexplorer.php' => "$component/ffexplorer.php",
-        'admin/controller.php' => "$component/controller.php",
         'admin/access.xml' => "$component/access.xml",
         'admin/config.xml' => "$component/config.xml",
         'admin/LICENSE' => dirname(__DIR__) . '/LICENSE',
@@ -36,14 +34,22 @@ try {
         $files["admin/language/$relative"] = "$language/$relative";
     }
 
-    foreach (array('controllers', 'helpers', 'views', 'assets/explorer/dist') as $directory) {
+    $directories = [
+        'layouts' => 'admin/layouts',
+        'services' => 'admin/services',
+        'src' => 'admin/src',
+        'tmpl' => 'admin/tmpl',
+        'assets/explorer/dist' => 'media/explorer',
+    ];
+    foreach ($directories as $directory => $archiveDirectory) {
+        $source = "$component/$directory";
         $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator("$component/$directory", FilesystemIterator::SKIP_DOTS)
+            new RecursiveDirectoryIterator($source, FilesystemIterator::SKIP_DOTS)
         );
 
         foreach ($iterator as $file) {
-            $relative = substr($file->getPathname(), strlen($component) + 1);
-            $files['admin/' . str_replace('\\', '/', $relative)] = $file->getPathname();
+            $relative = substr($file->getPathname(), strlen($source) + 1);
+            $files[$archiveDirectory . '/' . str_replace('\\', '/', $relative)] = $file->getPathname();
         }
     }
 
