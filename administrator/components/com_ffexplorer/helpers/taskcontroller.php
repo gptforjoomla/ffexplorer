@@ -1,13 +1,13 @@
 <?php
 
 use Joomla\CMS\Language\Text;
-use Joomla\CMS\Log\Log;
 use Joomla\CMS\MVC\Controller\BaseController;
 
 defined('_JEXEC') or die('Restricted access');
 
 require_once __DIR__ . '/permissions.php';
 require_once __DIR__ . '/requestexception.php';
+require_once __DIR__ . '/logs.php';
 
 abstract class FfexplorerTaskController extends BaseController
 {
@@ -16,20 +16,18 @@ abstract class FfexplorerTaskController extends BaseController
         try {
             return parent::execute($task);
         } catch (FfexplorerRequestException $error) {
-            $this->response('error', Text::_($error->getMessage()), $error->getCode());
+            $status = $error->getCode() ?: 400;
+            FfexplorerLogs::error(sprintf(
+                '%s::%s: %s (%d)',
+                static::class,
+                $this->doTask ?? 'execute',
+                $error->getMessage(),
+                $status
+            ));
+            $this->response('error', Text::_($error->getMessage()), $status);
         } catch (Throwable $error) {
-            $this->logError($error->getMessage());
+            FfexplorerLogs::exception($error, static::class . '::' . ($this->doTask ?? 'execute'));
             $this->response('error', Text::_('COM_FFEXPLORER_ERROR_OPERATION_FAILED'), 500);
-        }
-    }
-
-    protected function logError(string $message): void
-    {
-        try {
-            Log::addLogger(array('text_file' => 'com_ffexplorer.errors.php'), Log::ERROR, array('com_ffexplorer'));
-            Log::add($message, Log::ERROR, 'com_ffexplorer');
-        } catch (Throwable) {
-            error_log('com_ffexplorer ' . $message);
         }
     }
 
@@ -54,6 +52,7 @@ abstract class FfexplorerTaskController extends BaseController
         $json = json_encode($data, JSON_INVALID_UTF8_SUBSTITUTE);
 
         if ($json === false) {
+            FfexplorerLogs::error('COM_FFEXPLORER_ERROR_JSON_ENCODE');
             $json = json_encode(array('error' => Text::_('COM_FFEXPLORER_ERROR_JSON_ENCODE')), JSON_INVALID_UTF8_SUBSTITUTE);
             $status = 500;
         }

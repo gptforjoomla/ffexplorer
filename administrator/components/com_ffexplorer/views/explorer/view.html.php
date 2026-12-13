@@ -21,6 +21,7 @@ defined('_JEXEC') or die('Restricted access');
 
 require_once __DIR__ . '/../../helpers/permissions.php';
 require_once __DIR__ . '/../../helpers/paths.php';
+require_once __DIR__ . '/../../helpers/logs.php';
 
 class FfexplorerViewExplorer extends HtmlView
 {
@@ -63,6 +64,7 @@ class FfexplorerViewExplorer extends HtmlView
                 $rootId = $paths->identifier($config->get('secret'));
             } catch (FfexplorerRequestException $error) {
                 // Keep the database and component options available if the root is removed.
+                FfexplorerLogs::error('Configured file root: ' . $error->getMessage());
             }
         }
 

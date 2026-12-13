@@ -16,6 +16,8 @@ Search tables with the configured Joomla database prefix, filter records and nav
 
 File and database changes require a Joomla Super User. To grant read-only access, enable component access and the relevant **Read site files** or **Read database tables** permission in the component options.
 
+FF Explorer records file changes, download starts, archive operations, and database changes under **Users → User Actions Log** when Joomla's **System - User Actions Log** plugin is enabled. Use **FF Explorer → Options → Activity Log** to turn this off. Activity entries contain relative paths or table names. The component records errors separately in `com_ffexplorer.errors.php` in Joomla's configured log directory.
+
 ## Administrator language
 
 FF Explorer includes English (`en-GB`) and Persian (`fa-IR`) translations. Install the [Persian language pack for Joomla](https://downloads.joomla.org/cms/joomla6-persian-farsi) and select Persian as the administrator language to see the translated menus, settings and interface. The File Manager and Database workspaces use left-to-right layout with either language.

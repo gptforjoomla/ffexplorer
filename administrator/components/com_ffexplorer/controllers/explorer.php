@@ -76,7 +76,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
         $name = basename($path);
         $fallback = preg_replace('/[^a-zA-Z0-9._ -]/', '_', $name);
         $disposition = "attachment; filename=\"$fallback\"; filename*=UTF-8''" . rawurlencode($name);
-        $this->streamFile($path, 'application/octet-stream', $disposition);
+        $this->streamFile($path, 'application/octet-stream', $disposition, $paths);
     }
 
     public function previewImage()
@@ -93,11 +93,15 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
         $this->streamFile($path, $mime, 'inline');
     }
 
-    private function streamFile($path, $mime, $disposition)
+    private function streamFile($path, $mime, $disposition, ?FfexplorerPaths $downloadPaths = null)
     {
         $handle = fopen($path, 'rb');
         if ($handle === false) {
             throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_FILE_READ');
+        }
+
+        if ($downloadPaths !== null) {
+            $this->logFileAction($downloadPaths, 'COM_FFEXPLORER_LOG_DOWNLOAD_STARTED', $path);
         }
 
         if (ob_get_level() > 0) {
@@ -109,7 +113,9 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
         header('Content-Disposition: ' . $disposition);
         header('Cache-Control: no-store');
 
-        fpassthru($handle);
+        if (fpassthru($handle) === false) {
+            FfexplorerLogs::error('File stream failed.');
+        }
         fclose($handle);
         $this->app->close();
     }
@@ -131,6 +137,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
             throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_PERMISSION_WRITE');
         }
 
+        $this->logFileAction($paths, 'COM_FFEXPLORER_LOG_PERMISSIONS_CHANGED', $path);
         $this->response('success', true);
     }
 
@@ -145,6 +152,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
             throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_FILE_WRITE');
         }
 
+        $this->logFileAction($paths, 'COM_FFEXPLORER_LOG_FILE_SAVED', $file);
         $this->response('success', true);
     }
 
@@ -164,6 +172,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
         }
 
         fclose($handle);
+        $this->logFileAction($paths, 'COM_FFEXPLORER_LOG_FILE_CREATED', $file);
         $this->response('success', true);
     }
 
@@ -177,6 +186,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
             throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_FOLDER_CREATE');
         }
 
+        $this->logFileAction($paths, 'COM_FFEXPLORER_LOG_FOLDER_CREATED', $folder);
         $this->response('success', true);
     }
 
@@ -211,6 +221,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
             File::invalidateFileCache($oldPath);
             File::invalidateFileCache($newPath);
         }
+        $this->logFileAction($paths, 'COM_FFEXPLORER_LOG_ITEM_RENAMED', $oldPath, $newPath);
         $this->response('data', array('path' => $paths->relative($newPath), 'name' => $name));
     }
 
@@ -224,6 +235,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
             throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_FILE_DELETE');
         }
 
+        $this->logFileAction($paths, 'COM_FFEXPLORER_LOG_FILE_DELETED', $path);
         $this->response('success', true);
     }
 
@@ -246,6 +258,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
             throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_FOLDER_DELETE');
         }
 
+        $this->logFileAction($paths, 'COM_FFEXPLORER_LOG_FOLDER_DELETED', $directory);
         $this->response('success', true);
     }
 
@@ -280,6 +293,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
             throw $error;
         }
 
+        $this->logFileAction($paths, 'COM_FFEXPLORER_LOG_FILE_UPLOADED', $target);
         $this->response('success', true);
     }
 
@@ -328,6 +342,7 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
             }
         }
 
+        $this->logFileAction($paths, 'COM_FFEXPLORER_LOG_ZIP_CREATED', $path, $archive);
         $this->sendJson(array('success' => true, 'path' => $paths->relative($archive)));
     }
 
@@ -362,11 +377,10 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
         // PHP releases the archive handle even when close() fails.
         if (!@$archive->close()) {
             $status = $archive->status;
-            $this->logError(sprintf(
-                'ZIP close failed (ZIP error %d, system error %d) %s',
+            FfexplorerLogs::error(sprintf(
+                'ZIP close failed (ZIP error %d, system error %d).',
                 $status,
-                $archive->statusSys,
-                $archive->getStatusString()
+                $archive->statusSys
             ));
 
             $message = match ($status) {
@@ -493,7 +507,18 @@ class FfexplorerControllerExplorer extends FfexplorerTaskController
             Folder::delete($workspace);
         }
 
+        $this->logFileAction($paths, 'COM_FFEXPLORER_LOG_ARCHIVE_EXTRACTED', $source, $target);
         $this->response('success', true);
+    }
+
+    private function logFileAction(FfexplorerPaths $paths, string $messageKey, string $path, ?string $destination = null): void
+    {
+        $metadata = ['path' => str_replace('\\', '/', $paths->relative($path))];
+        if ($destination !== null) {
+            $metadata['destination'] = str_replace('\\', '/', $paths->relative($destination));
+        }
+
+        FfexplorerLogs::action($messageKey, $metadata);
     }
 
     private function paths($write = false)

@@ -94,6 +94,7 @@ class FfexplorerControllerDb extends FfexplorerTaskController
             throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_RECORD_NOT_FOUND', 409);
         }
 
+        FfexplorerLogs::action('COM_FFEXPLORER_LOG_RECORD_DELETED', ['table' => $table['name']]);
         $this->response('success', true);
     }
 
@@ -118,6 +119,7 @@ class FfexplorerControllerDb extends FfexplorerTaskController
             throw new FfexplorerRequestException('COM_FFEXPLORER_ERROR_RECORD_NOT_CHANGED', 409);
         }
 
+        FfexplorerLogs::action('COM_FFEXPLORER_LOG_RECORD_UPDATED', ['table' => $table['name']]);
         $this->response('success', true);
     }
 
@@ -149,6 +151,8 @@ class FfexplorerControllerDb extends FfexplorerTaskController
             ->columns(array_map(array($this, 'columnName'), array_keys($values)))
             ->values(implode(', ', $values));
         $db->setQuery($query)->execute();
+
+        FfexplorerLogs::action('COM_FFEXPLORER_LOG_RECORD_INSERTED', ['table' => $table['name']]);
         $this->response('success', true);
     }
 
