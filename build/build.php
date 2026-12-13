@@ -1,7 +1,6 @@
 <?php
 
 $component = dirname(__DIR__) . '/administrator/components/com_ffexplorer';
-$language = dirname(__DIR__) . '/administrator/language';
 $target = __DIR__ . '/ffexplorer.zip';
 $temporary = tempnam(__DIR__, 'ffexplorer-');
 
@@ -24,17 +23,12 @@ try {
         'admin/LICENSE' => dirname(__DIR__) . '/LICENSE',
     );
 
-    $manifest = simplexml_load_file($files['ffexplorer.xml']);
-    if ($manifest === false) {
+    if (simplexml_load_file($files['ffexplorer.xml']) === false) {
         throw new RuntimeException('Could not read the component manifest.');
     }
 
-    foreach ($manifest->administration->languages->language as $file) {
-        $relative = (string) $file;
-        $files["admin/language/$relative"] = "$language/$relative";
-    }
-
     $directories = [
+        'language' => 'admin/language',
         'layouts' => 'admin/layouts',
         'services' => 'admin/services',
         'src' => 'admin/src',

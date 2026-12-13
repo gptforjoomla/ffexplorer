@@ -28,6 +28,6 @@ FF Explorer includes English (`en-GB`) and Persian (`fa-IR`) translations. Insta
 
 Run `npm ci` and `npm run build` in `administrator/components/com_ffexplorer/assets/explorer`. Then run `php build/build.php` from the repository root with the PHP ZIP extension enabled. The installer is written to `build/ffexplorer.zip` and deploys the compiled frontend to `media/com_ffexplorer/explorer`.
 
-For each GitHub release, update `updates.xml` with the release version, download URL, and SHA-256 of the exact installer uploaded to that release.
+For each GitHub release, add an entry to `changelog.xml` and update `updates.xml` with the release version, download URL, and SHA-256 of the exact installer uploaded to that release.
 
 The component is released under the [MIT license](LICENSE).

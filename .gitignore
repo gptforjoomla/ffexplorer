@@ -8,22 +8,12 @@ node_modules
 !/.gitignore
 !/vetur.config.js
 !/updates.xml
+!/changelog.xml
 !/administrator
 /administrator/*
 !/administrator/components/
 /administrator/components/*
 !/administrator/components/com_ffexplorer
-
-!/administrator/language/
-/administrator/language/*
-!/administrator/language/en-GB/
-/administrator/language/en-GB/*
-!/administrator/language/en-GB/com_ffexplorer.ini
-!/administrator/language/en-GB/com_ffexplorer.sys.ini
-!/administrator/language/fa-IR/
-/administrator/language/fa-IR/*
-!/administrator/language/fa-IR/com_ffexplorer.ini
-!/administrator/language/fa-IR/com_ffexplorer.sys.ini
 
 !/build
 /build/*

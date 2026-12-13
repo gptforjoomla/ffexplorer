@@ -27,15 +27,9 @@
 			<folder>tmpl</folder>
 		</files>
 		<menu link="index.php?option=com_ffexplorer">COM_FFEXPLORER_MENU</menu>
-
-		<languages folder="admin/language">
-			<language tag="en-GB">en-GB/com_ffexplorer.ini</language>
-			<language tag="en-GB">en-GB/com_ffexplorer.sys.ini</language>
-			<language tag="fa-IR">fa-IR/com_ffexplorer.ini</language>
-			<language tag="fa-IR">fa-IR/com_ffexplorer.sys.ini</language>
-		</languages>
 	</administration>
 
+	<changelogurl>https://raw.githubusercontent.com/gptforjoomla/ffexplorer/master/changelog.xml</changelogurl>
 	<updateservers>
 		<server type="extension" name="FF Explorer Updates">https://raw.githubusercontent.com/gptforjoomla/ffexplorer/master/updates.xml</server>
 	</updateservers>

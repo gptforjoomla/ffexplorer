@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<changelogs>
+    <changelog>
+        <element>com_ffexplorer</element>
+        <type>component</type>
+        <version>1.0.24</version>
+        <addition>
+            <item>Added update discovery through the Joomla Extensions update manager.</item>
+            <item>Added optional logging of sensitive file and database operations in Joomla’s User Actions Log.</item>
+        </addition>
+        <change>
+            <item>Migrated to Joomla’s namespaced MVC and Web Asset Manager.</item>
+            <item>Moved browser assets and Monaco workers to media/com_ffexplorer/explorer/.</item>
+        </change>
+        <note>
+            <item>Requires Joomla 6.0 or later.</item>
+            <item>Install 1.0.24 manually once when upgrading from 1.0.23 or earlier to register the update site.</item>
+        </note>
+    </changelog>
+</changelogs>
