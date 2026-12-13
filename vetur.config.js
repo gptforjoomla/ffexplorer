@@ -5,6 +5,6 @@ module.exports = {
         "vetur.experimental.templateInterpolationService": true
     },
     projects: [
-        './administrator/components/com_ffexplorer/assets/explorer'
+        './frontend/explorer'
     ]
 }

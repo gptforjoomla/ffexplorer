@@ -28,7 +28,8 @@ return new class implements InstallerScriptInterface {
     {
         if ($type !== 'uninstall' && !(new Version())->isCompatible('6.0.0')) {
             $app = Factory::getApplication();
-            $app->getLanguage()->load('com_ffexplorer.sys', $adapter->getParent()->getPath('source') . '/admin');
+            $folder = (string) $adapter->getManifest()->administration->files['folder'];
+            $app->getLanguage()->load('com_ffexplorer.sys', $adapter->getParent()->getPath('source') . '/' . $folder);
             $app->enqueueMessage(Text::_('COM_FFEXPLORER_ERROR_JOOMLA_VERSION'), 'error');
 
             return false;

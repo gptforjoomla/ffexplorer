@@ -2,21 +2,21 @@
 <extension type="component" method="upgrade">
 	<name>COM_FFEXPLORER</name>
     <author>GPT for Joomla</author>
-    <creationDate>2026-12-12</creationDate>
+    <creationDate>2026-12-13</creationDate>
     <copyright>See LICENSE</copyright>
     <license>MIT</license>
     <authorUrl>https://github.com/gptforjoomla/ffexplorer</authorUrl>
-    <version>1.0.24</version>
+    <version>1.0.25</version>
 	<description>COM_FFEXPLORER_XML_DESCRIPTION</description>
 	<namespace path="src">GPTforJoomla\Component\FFExplorer</namespace>
 	<scriptfile>script.php</scriptfile>
 
-	<media folder="media" destination="com_ffexplorer">
+	<media folder="media/com_ffexplorer" destination="com_ffexplorer">
 		<folder>explorer</folder>
 	</media>
 
 	<administration>
-		<files folder="admin">
+		<files folder="administrator/components/com_ffexplorer">
 			<filename>access.xml</filename>
 			<filename>config.xml</filename>
 			<filename>LICENSE</filename>

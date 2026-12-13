@@ -3,6 +3,21 @@
     <changelog>
         <element>com_ffexplorer</element>
         <type>component</type>
+        <version>1.0.25</version>
+        <addition>
+            <item>Install the ZIP downloaded from the master branch directly in Joomla.</item>
+        </addition>
+        <language>
+            <item>Install English and Persian translations in the component’s language directory.</item>
+        </language>
+        <change>
+            <item>Separated the frontend source from compiled browser assets in the repository.</item>
+            <item>Added Joomla changelog links for installed and available versions.</item>
+        </change>
+    </changelog>
+    <changelog>
+        <element>com_ffexplorer</element>
+        <type>component</type>
         <version>1.0.24</version>
         <addition>
             <item>Added update discovery through the Joomla Extensions update manager.</item>

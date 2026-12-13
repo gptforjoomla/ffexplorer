@@ -6,6 +6,8 @@ node_modules
 
 # files and folders
 !/.gitignore
+!/ffexplorer.xml
+!/script.php
 !/vetur.config.js
 !/updates.xml
 !/changelog.xml
@@ -14,6 +16,16 @@ node_modules
 !/administrator/components/
 /administrator/components/*
 !/administrator/components/com_ffexplorer
+
+!/frontend/
+/frontend/*
+!/frontend/explorer/
+
+!/media/
+/media/*
+!/media/com_ffexplorer/
+/media/com_ffexplorer/*
+!/media/com_ffexplorer/explorer/
 
 !/build
 /build/*

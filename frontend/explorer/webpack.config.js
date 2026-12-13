@@ -45,7 +45,7 @@ module.exports = env => {
         output: {
             filename: 'app.js',
             chunkFilename: 'chunks/[name].[contenthash:8].js',
-            path: path.resolve(__dirname, 'dist'),
+            path: path.resolve(__dirname, '../../media/com_ffexplorer/explorer'),
             uniqueName: 'ffexplorer',
             workerChunkLoading: false,
             clean: true,
